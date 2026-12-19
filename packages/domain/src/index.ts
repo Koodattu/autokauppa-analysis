@@ -1,4 +1,6 @@
 export * from "./auth";
+export { inspectDetailBatch, packDetailBatch } from "./detail-blocks";
+export { moveSightingBatch } from "./closed-sightings";
 export * from "./listing-images";
 export * from "./nettiauto";
 export * from "./persistence";

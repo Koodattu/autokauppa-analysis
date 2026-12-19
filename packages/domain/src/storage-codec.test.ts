@@ -16,6 +16,19 @@ describe("lossless storage codec", () => {
     expect(() => unpackStorageValue({ ...packed, content: Buffer.from("broken") })).toThrow();
   });
 
+  it("validates the joint block and the exact original singleton independently", () => {
+    const pair = ['{"id":900719925474099312345}', "<article>ää</article>"];
+    const block = packStorageValue([pair, "abc", "def"]);
+    const ref = { ...packStorageValue(["abc"]), content: block.content, block_slot: 1,
+      block_digest: block.digest, block_bytes: block.decodedBytes };
+    expect(unpackStorageValue(ref)).toEqual(["abc"]);
+    expect(unpackRawEvidence({ ...ref, ...packStorageValue([pair]), content: block.content, block_slot: 0 })).toEqual([pair]);
+    expect(() => unpackStorageValue({ ...ref, block_slot: 2 })).toThrow("checksum");
+    expect(() => unpackStorageValue({ ...ref, block_slot: 3 })).toThrow("slot");
+    expect(() => unpackStorageValue({ ...ref, block_digest: "0".repeat(64) })).toThrow("checksum");
+    expect(() => unpackStorageValue({ ...ref, block_bytes: null })).toThrow("Missing");
+  });
+
   it("rejects malformed evidence and nonserializable values", () => {
     expect(() => unpackRawEvidence(packStorageValue([[{}, null]]))).toThrow("Invalid raw");
     expect(() => packStorageValue(undefined)).toThrow("serializable");

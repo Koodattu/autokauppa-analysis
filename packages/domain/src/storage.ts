@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import type { StoredListingImageRow } from "./listing-images";
-import { packStorageValue, unpackRawEvidence, unpackStorageValue, type RawEvidenceEntry } from "./storage-codec";
+import { packStorageValue, unpackRawEvidence, unpackStorageValue, type BlockReference, type RawEvidenceEntry } from "./storage-codec";
 
 type Sql = postgres.Sql<Record<string, unknown>>;
 type Transaction = postgres.TransactionSql<Record<string, unknown>>;
@@ -77,7 +77,7 @@ export async function storeRawEvidence(sql: Query, entries: RawEvidenceEntry[]):
   `;
   if (inserted.length === 0) {
     const [existing] = await sql<PackedRow[]>`
-      select encode(digest,'hex') as digest, codec, decoded_bytes as "decodedBytes", content from raw_listing_payloads
+      select encode(digest,'hex') as digest, codec, decoded_bytes as "decodedBytes", content, block_slot, block_digest, block_bytes from readable_raw_payloads
       where digest = decode(${packed.digest},'hex')
     `;
     if (!existing || JSON.stringify(unpackRawEvidence(existing)) !== JSON.stringify(entries)) {
@@ -87,7 +87,7 @@ export async function storeRawEvidence(sql: Query, entries: RawEvidenceEntry[]):
   return packed.digest;
 }
 
-interface PackedRow {
+interface PackedRow extends BlockReference {
   digest: string;
   codec: string;
   decodedBytes: number;
@@ -97,8 +97,8 @@ interface PackedRow {
 export async function readRawEvidence(sql: Query, rawRecordId: string): Promise<RawEvidenceEntry> {
   const [row] = await sql<Array<PackedRow & { payloadJson: string | null; html: string | null; index: number | null }>>`
     select r.source_payload::text as "payloadJson", r.source_html_fragment as html, r.payload_index as index,
-      encode(p.digest,'hex') as digest, p.codec, p.decoded_bytes as "decodedBytes", p.content
-    from raw_listing_records r left join raw_listing_payloads p on p.digest = r.payload_digest
+      encode(p.digest,'hex') as digest, p.codec, p.decoded_bytes as "decodedBytes", p.content, p.block_slot, p.block_digest, p.block_bytes
+    from raw_listing_records r left join readable_raw_payloads p on p.digest = r.payload_digest
     where r.id = ${rawRecordId}
   `;
   if (!row) throw new Error("Raw evidence record missing");
@@ -125,8 +125,8 @@ export async function packRawEvidenceBatch(sql: Sql, batchSize = 250, scheduleNe
       const digest = await storeRawEvidence(tx, entries);
       // Decode the stored bytes before replacing any inline evidence.
       const [stored] = await tx<PackedRow[]>`
-        select encode(digest,'hex') as digest, codec, decoded_bytes as "decodedBytes", content
-        from raw_listing_payloads where digest = decode(${digest},'hex')
+        select encode(digest,'hex') as digest, codec, decoded_bytes as "decodedBytes", content, block_slot, block_digest, block_bytes
+        from readable_raw_payloads where digest = decode(${digest},'hex')
       `;
       if (!stored || JSON.stringify(unpackRawEvidence(stored)) !== JSON.stringify(entries)) {
         throw new Error("Raw evidence round-trip mismatch");
@@ -341,8 +341,8 @@ export async function verifyRawEvidence(sql: Sql, onProgress?: (bundles: number)
         batchBytes += candidate.decodedBytes;
       }
       const bundles = await tx<Array<PackedRow & { recordCount: number }>>`
-        select encode(digest,'hex') as digest, codec, decoded_bytes as "decodedBytes", record_count as "recordCount", content
-        from raw_listing_payloads where digest in (select decode(d,'hex') from unnest(${digests}::text[]) d) order by digest
+        select encode(digest,'hex') as digest, codec, decoded_bytes as "decodedBytes", record_count as "recordCount", content, block_slot, block_digest, block_bytes
+        from readable_raw_payloads where digest in (select decode(d,'hex') from unnest(${digests}::text[]) d) order by digest
       `;
       for (const bundle of bundles) {
         if (unpackRawEvidence(bundle).length !== bundle.recordCount) throw new Error("Raw evidence bundle census mismatch");

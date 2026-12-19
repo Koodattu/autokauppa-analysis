@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for old Nettiauto observations every five minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

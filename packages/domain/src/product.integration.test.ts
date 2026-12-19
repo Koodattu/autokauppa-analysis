@@ -6,6 +6,10 @@ import { compactNormalizedRows, readSnapshotNormalizedText } from "./normalized-
 import { mergeGalleryAssets, readGalleryAssets, readPublicGallery, storeGalleryAssets } from "./gallery-storage";
 import {
   completeCrawlRun,
+  sha256,
+  moveSightingBatch,
+  inspectDetailBatch,
+  packDetailBatch,
   getAdminCrawlerDiagnostics,
   getAnalyticsTimeSeries,
   getPriceResearch,
@@ -171,6 +175,47 @@ describeDatabase("PostgreSQL product integration", () => {
     expect(result.marketOverTime).toHaveLength(2);
     expect(result.marketOverTime[0]).toMatchObject({ activeCount: 1, medianAskingPriceEur: 20000 });
     expect(result.marketOverTime[1]).toMatchObject({ activeCount: 0, medianAskingPriceEur: null, includesCurrentRun: true });
+  });
+
+  it("keeps historical reads and late detail refreshes intact across reversible compaction", async () => {
+    const queryId = await insertSourceQuery("current", "compact-history");
+    const run = await insertRun(queryId, "current", "2026-08-03T10:00:00Z");
+    const id = await insertObservation(run, queryId, "current", "12345678", "active", "2026-08-03T09:00:00Z", 12000);
+    const others: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      others.push(await insertObservation(run, queryId, "current", "comparable-" + i, "active", "2026-08-03T09:00:00Z", 10000 + i));
+    }
+    const notes = Array.from({ length: 60 }, (_, i) => sha256("note" + i)).join(" ");
+    const input = {
+      crawlRunId: run, searchQueryId: queryId, sourceListingId: "12345678",
+      sourceUrl: "https://example.invalid/car/12345678", responseStatus: 200,
+      responseContentType: "text/html", responseBodyShape: "html_document" as const,
+      responseBodySha256: null, responseBytes: null, durationMs: 1, requestHeaders: {},
+      fetchedAt: new Date("2026-08-03T09:01:00Z"),
+      parsedDetail: parseNettiautoDetailPage(`<div id="fullNote"><p>${notes}</p></div>`, { sourceListingId: "12345678" }),
+    };
+    const first = await persistNettiautoDetailPage(sql, input);
+    const raw = await readRawEvidence(sql, first.rawListingRecordId!);
+    const before = await getPublicListingDetail(sql, id);
+    expect(before?.marketContext.comparableListings?.map(item => item.listingId)).toEqual(others.sort().slice(0, 6));
+    const query = listingSearchQuerySchema.parse({ availability: "current", from: "2026-08-01", to: "2026-08-31" });
+    const research = await getPriceResearch(sql, query);
+    expect(await moveSightingBatch(sql, false, 5)).toBe(5);
+    expect(await getPriceResearch(sql, query)).toEqual(research);
+    expect(await moveSightingBatch(sql, false)).toBe(4);
+    expect(await packDetailBatch(sql)).toMatchObject({ done: true, packed: 1 });
+    expect(await packDetailBatch(sql)).toMatchObject({ done: true, packed: 0 });
+    expect(await getPriceResearch(sql, query)).toEqual(research);
+    expect(await getPublicListingDetail(sql, id)).toEqual(before);
+    expect(await readRawEvidence(sql, first.rawListingRecordId!)).toEqual(raw);
+    const later = await insertRun(queryId, "current", "2026-08-04T10:00:00Z");
+    await persistNettiautoDetailPage(sql, { ...input, crawlRunId: later, fetchedAt: new Date("2026-08-04T09:01:00Z") });
+    const refreshed = await getPublicListingDetail(sql, id);
+    expect(await inspectDetailBatch(sql, false, null)).toMatchObject({ blocks: 1 });
+    expect(await inspectDetailBatch(sql, true, null)).toMatchObject({ blocks: 1 });
+    expect(await moveSightingBatch(sql, true)).toBe(9);
+    expect(await getPublicListingDetail(sql, id)).toEqual(refreshed);
+    expect(await readRawEvidence(sql, first.rawListingRecordId!)).toEqual(raw);
   });
 
   it("preserves earlier snapshots when detail enrichment arrives out of order", async () => {

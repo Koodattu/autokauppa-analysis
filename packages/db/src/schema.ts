@@ -222,13 +222,29 @@ export const sourceFetches = pgTable(
   ],
 );
 
+export const detailPayloadBlocks = pgTable("detail_payload_blocks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  digest: bytea("digest").notNull(),
+  decodedBytes: integer("decoded_bytes").notNull(),
+  content: bytea("content").notNull(),
+}, table => [
+  check("detail_payload_blocks_digest_check", sql`octet_length(${table.digest}) = 32`),
+  check("detail_payload_blocks_decoded_bytes_check", sql`${table.decodedBytes} between 1 and 4194304`),
+]);
+
 export const rawListingPayloads = pgTable("raw_listing_payloads", {
   digest: sha256Bytes("digest").primaryKey(),
   codec: text("codec").notNull(),
   decodedBytes: integer("decoded_bytes").notNull(),
   recordCount: integer("record_count").notNull(),
-  content: bytea("content").notNull(),
+  content: bytea("content"),
+  blockId: uuid("block_id").references(() => detailPayloadBlocks.id),
+  blockSlot: integer("block_slot"),
 }, (table) => [
+  uniqueIndex("raw_payload_block_idx").on(table.blockId,table.blockSlot).where(sql`${table.blockId} is not null`),
+  check("raw_payload_block_ck", sql`(${table.content} is not null and ${table.blockId} is null and ${table.blockSlot} is null)
+    or (${table.content} is null and ${table.blockId} is not null and ${table.recordCount}=1 and ${table.blockSlot} is not null
+      and ${table.blockSlot} between 0 and 23 and ${table.blockSlot}%3=0)`),
   check("raw_listing_payloads_codec_check", sql`${table.codec} = 'brotli-json-v1'`),
   check("raw_listing_payloads_decoded_bytes_check", sql`${table.decodedBytes} between 0 and 67108864`),
   check("raw_listing_payloads_record_count_check", sql`${table.recordCount} > 0`),
@@ -426,13 +442,42 @@ export const listingSightings = pgTable(
   ],
 );
 
+export const closedSightingPages = pgTable("closed_sighting_pages", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  crawlRunId: uuid("crawl_run_id").notNull().references(() => crawlRuns.id),
+  sourceFetchId: uuid("source_fetch_id").notNull().references(() => sourceFetches.id),
+  searchQueryId: uuid("search_query_id").notNull().references(() => sourceSearchQueries.id),
+  crawlKind: crawlKindEnum("crawl_kind").notNull(),
+}, table => [uniqueIndex("closed_sighting_pages_crawl_run_id_source_fetch_id_key").on(table.crawlRunId,table.sourceFetchId)]);
+
+export const closedSightingMembers = pgTable("closed_sighting_members", {
+  id: uuid("id").primaryKey(),
+  listingId: uuid("listing_id").notNull().references(() => listings.id),
+  rawListingRecordId: uuid("raw_listing_record_id").notNull().references(() => rawListingRecords.id),
+  seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
+  pageId: integer("page_id").notNull().references(() => closedSightingPages.id),
+  pageNumber: integer("page_number"),
+  position: integer("position"),
+  sourceListId: text("source_list_id"),
+  sourceStatusLabel: text("source_status_label"),
+}, table => [
+  uniqueIndex("closed_sighting_members_listing_id_page_id_key").on(table.listingId,table.pageId),
+  index("closed_members_page_idx").on(table.pageId),
+]);
+
 export const normalizedPayloads = pgTable("normalized_payloads", {
   id: uuid("id").primaryKey().defaultRandom(),
   digest: bytea("digest").notNull(),
   decodedBytes: integer("decoded_bytes").notNull(),
   recordCount: integer("record_count").notNull(),
-  content: bytea("content").notNull(),
+  content: bytea("content"),
+  blockId: uuid("block_id").references(() => detailPayloadBlocks.id),
+  blockSlot: integer("block_slot"),
 }, table => [
+  uniqueIndex("normalized_payload_block_idx").on(table.blockId,table.blockSlot).where(sql`${table.blockId} is not null`),
+  check("normalized_payload_block_ck", sql`(${table.content} is not null and ${table.blockId} is null and ${table.blockSlot} is null)
+    or (${table.content} is null and ${table.blockId} is not null and ${table.recordCount}=1 and ${table.blockSlot} is not null
+      and ${table.blockSlot} between 0 and 23 and ${table.blockSlot}%3<>0)`),
   check("normalized_payloads_digest_check", sql`octet_length(${table.digest}) = 32`),
   check("normalized_payloads_decoded_bytes_check", sql`${table.decodedBytes} between 0 and 67108864`),
   check("normalized_payloads_record_count_check", sql`${table.recordCount} > 0`),

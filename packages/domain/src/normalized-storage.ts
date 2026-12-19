@@ -1,9 +1,9 @@
 import type postgres from "postgres";
-import { packStorageValue, unpackStorageValue } from "./storage-codec";
+import { packStorageValue, unpackStorageValue, type BlockReference } from "./storage-codec";
 
 type Query = postgres.Sql<Record<string, unknown>> | postgres.TransactionSql<Record<string, unknown>>;
 export type NormalizedTable = "listing_snapshots" | "listing_details";
-export interface NormalizedReference {
+export interface NormalizedReference extends BlockReference {
   normalizedData: unknown;
   normalizedIndex: number | null;
   normalizedDigest: string | null;
@@ -21,7 +21,8 @@ export function decodeNormalizedText(row: NormalizedReference): string {
     throw new Error("Missing normalized payload reference");
   }
   const values = unpackStorageValue({ digest: row.normalizedDigest, content: row.normalizedContent,
-    decodedBytes: row.normalizedDecodedBytes, codec: "brotli-json-v1" });
+    decodedBytes: row.normalizedDecodedBytes, codec: "brotli-json-v1",
+    block_slot: row.block_slot, block_digest: row.block_digest, block_bytes: row.block_bytes });
   if (!Array.isArray(values) || typeof values[row.normalizedIndex] !== "string") {
     throw new Error("Invalid normalized payload bundle");
   }
@@ -32,8 +33,8 @@ export async function readSnapshotNormalizedText(sql: Query, id: string): Promis
   const [row] = await sql<Array<NormalizedReference & { text: string }>>`
     select s.normalized_data::text as text, s.normalized_payload_index as "normalizedIndex",
       encode(p.digest, 'hex') as "normalizedDigest", p.content as "normalizedContent",
-      p.decoded_bytes as "normalizedDecodedBytes"
-    from listing_snapshots s left join normalized_payloads p on p.id=s.normalized_payload_id where s.id=${id}
+      p.decoded_bytes as "normalizedDecodedBytes", p.block_slot, p.block_digest, p.block_bytes
+    from listing_snapshots s left join readable_normalized_payloads p on p.id=s.normalized_payload_id where s.id=${id}
   `;
   if (!row) throw new Error("Missing snapshot");
   return row.normalizedIndex === null ? row.text : decodeNormalizedText(row);

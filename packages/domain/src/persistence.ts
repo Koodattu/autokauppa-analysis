@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { parseNettiautoImageAsset } from "./listing-images";
 import { mergeGalleryAssets } from "./gallery-storage";
 import { storeRawEvidence } from "./storage";
+import { reopenSightingPage } from "./closed-sightings";
 import { compactNormalizedRows, readSnapshotNormalizedText, removeUnusedNormalizedPayload } from "./normalized-storage";
 import {
   NETTIAUTO_DETAIL_NORMALIZATION_SCHEMA_VERSION,
@@ -729,7 +730,7 @@ async function reconcileMissingCurrentListings(
         and listing.availability_last_confirmed_at < ${input.startedAt}
         and exists (
           select 1
-          from listing_sightings prior_sighting
+          from all_listing_sightings prior_sighting
           where prior_sighting.listing_id = listing.id
             and prior_sighting.search_query_id = ${input.searchQueryId}
             and prior_sighting.crawl_run_id <> ${input.crawlRunId}
@@ -793,7 +794,7 @@ async function reconcileMissingCurrentListings(
         and listing.availability_last_confirmed_at < ${input.startedAt}
         and exists (
           select 1
-          from listing_sightings prior_sighting
+          from all_listing_sightings prior_sighting
           where prior_sighting.listing_id = listing.id
             and prior_sighting.search_query_id = ${input.searchQueryId}
             and prior_sighting.crawl_run_id <> ${input.crawlRunId}
@@ -846,6 +847,8 @@ export async function persistSearchResultPage(
 ): Promise<PersistSearchResultPageResult> {
   return sql.begin(async (tx) => {
     const fetchedAt = input.fetchedAt ?? new Date();
+    // Serialize page retries with closed-run compaction before taking fetch locks.
+    const [lockedRun] = await tx`select status from crawl_runs where id=${input.crawlRunId} for key share`;
     const fetchRows = (await tx`
       insert into source_fetches (
         crawl_run_id,
@@ -911,6 +914,7 @@ export async function persistSearchResultPage(
       throw new Error("Failed to insert source fetch.");
     }
 
+    if (lockedRun?.status === "completed") await reopenSightingPage(tx, input.crawlRunId, fetchRow.id);
     const payloadDigest = input.parsedPage.listings.length > 0
       ? await storeRawEvidence(tx, input.parsedPage.listings.map((listing) => [
           JSON.stringify(listing.sourcePayload), listing.sourceHtmlFragment,
@@ -942,7 +946,7 @@ export async function persistSearchResultPage(
         ),
         parsed_listing_count = (
           select count(distinct listing_id)
-          from listing_sightings
+          from ${lockedRun?.status === "completed" ? tx`all_listing_sightings` : tx`listing_sightings`}
           where crawl_run_id = ${input.crawlRunId}
         ),
         expected_page_count = coalesce(${input.parsedPage.totalPages}, expected_page_count),
@@ -1349,6 +1353,7 @@ async function persistListingCard(
     from listing_snapshots candidate
     where listing.id = ${listing.id}
       and candidate.id = ${snapshot.id}
+      and listing.latest_snapshot_id is distinct from candidate.id
       and not exists (
         select 1
         from listing_snapshots current_snapshot

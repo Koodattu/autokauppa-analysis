@@ -134,6 +134,13 @@
       "when": 1790006400002,
       "tag": "0018_binary_evidence_hashes",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797638400000,
+      "tag": "0019_closed_storage",
+      "breakpoints": true
     }
   ]
 }

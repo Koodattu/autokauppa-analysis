@@ -326,14 +326,14 @@ export async function getPublicListingDetail(
         coalesce(detail.normalized_data, s.normalized_data) as "normalizedData",
         case when detail.listing_id is not null then detail.normalized_payload_index else s.normalized_payload_index end as "normalizedIndex",
         encode(payload.digest,'hex') as "normalizedDigest", payload.content as "normalizedContent",
-        payload.decoded_bytes as "normalizedDecodedBytes",
+        payload.decoded_bytes as "normalizedDecodedBytes", payload.block_slot, payload.block_digest, payload.block_bytes,
         l.first_seen_at::text as "firstSeenAt",
         l.last_seen_at::text as "lastSeenAt",
         l.canonical_source_url as "sourceUrl"
       from listings l
       join listing_snapshots s on s.id = l.latest_snapshot_id
       left join listing_details detail on detail.listing_id = l.id
-      left join normalized_payloads payload on payload.id =
+      left join readable_normalized_payloads payload on payload.id =
         case when detail.listing_id is not null then detail.normalized_payload_id else s.normalized_payload_id end
       where l.id = $1
     `,
@@ -352,11 +352,11 @@ export async function getPublicListingDetail(
     bodyTypeSourceLabel,
     colorSourceLabel,
     normalizedData: inlineData,
-    normalizedIndex, normalizedDigest, normalizedContent, normalizedDecodedBytes,
+    normalizedIndex, normalizedDigest, normalizedContent, normalizedDecodedBytes, block_slot, block_digest, block_bytes,
     ...listing
   } = detailRow;
   const normalizedData = decodeNormalizedData({ normalizedData: inlineData, normalizedIndex,
-    normalizedDigest, normalizedContent, normalizedDecodedBytes });
+    normalizedDigest, normalizedContent, normalizedDecodedBytes, block_slot, block_digest, block_bytes });
   const vehicleDetails = buildPublicVehicleDetails({
     sourceUpdatedDate: listing.sourceUpdatedDate,
     fuelTypeSourceLabel,
@@ -502,15 +502,7 @@ async function getListingMarketPriceContext(sql: Sql, listingId: string) {
           end as price,
           target.target_price,
           target.price_basis,
-          jsonb_build_object('listingId', candidate.listing_id, 'sourceListingId', l.source_listing_id,
-            'make', candidate.make_source_label, 'model', candidate.model_source_label, 'yearModel', candidate.year_model,
-            'availability', candidate.current_availability, 'askingPriceEur', candidate.asking_price_eur,
-            'observedSoldPriceEur', candidate.observed_sold_price_eur, 'mileageKm', candidate.mileage_km,
-            'seller', candidate.seller_source_label, 'sellerType', candidate.seller_type_source_label,
-            'sourceUpdatedDate', candidate.source_updated_date::text, 'lastSeenAt', l.last_seen_at::text,
-            'fuelType', ${categorySql("candidate.fuel_type_source_label", "fuel")},
-            'transmission', ${categorySql("candidate.transmission_source_label", "transmission")},
-            'bodyType', candidate.body_type_source_label) as listing,
+          candidate.id as snapshot_id, candidate.listing_id,
           abs(candidate.mileage_km - target.mileage_km) as mileage_distance
         from target
         join latest_snapshots candidate
@@ -525,7 +517,6 @@ async function getListingMarketPriceContext(sql: Sql, listingId: string) {
           and (${categorySql("target.fuel_type_source_label", "fuel")} is null or ${categorySql("candidate.fuel_type_source_label", "fuel")} = ${categorySql("target.fuel_type_source_label", "fuel")})
           and (${categorySql("target.transmission_source_label", "transmission")} is null or ${categorySql("candidate.transmission_source_label", "transmission")} = ${categorySql("target.transmission_source_label", "transmission")})
           and (target.body_type_source_label is null or candidate.body_type_source_label = target.body_type_source_label)
-        join listings l on l.id = candidate.listing_id
         where target.make_source_label is not null
           and target.model_source_label is not null
       )
@@ -542,8 +533,24 @@ async function getListingMarketPriceContext(sql: Sql, listingId: string) {
           100.0 * count(price) filter (where price <= target_price)
           / nullif(count(price), 0)
         )::int end as "pricePercentile",
-        coalesce((select jsonb_agg(listing) from (select listing from comparable_prices where price > 0
-          order by mileage_distance, listing->>'listingId' limit 6) examples), '[]') as "comparableListings"
+        coalesce((
+          select jsonb_agg(
+          jsonb_build_object('listingId', candidate.listing_id, 'sourceListingId', l.source_listing_id,
+            'make', candidate.make_source_label, 'model', candidate.model_source_label, 'yearModel', candidate.year_model,
+            'availability', l.current_availability, 'askingPriceEur', candidate.asking_price_eur,
+            'observedSoldPriceEur', candidate.observed_sold_price_eur, 'mileageKm', candidate.mileage_km,
+            'seller', candidate.seller_source_label, 'sellerType', candidate.seller_type_source_label,
+            'sourceUpdatedDate', candidate.source_updated_date::text, 'lastSeenAt', l.last_seen_at::text,
+            'fuelType', ${categorySql("candidate.fuel_type_source_label", "fuel")},
+            'transmission', ${categorySql("candidate.transmission_source_label", "transmission")},
+            'bodyType', candidate.body_type_source_label) order by examples.mileage_distance, examples.listing_id::text)
+          from (
+            select snapshot_id, listing_id, mileage_distance from comparable_prices where price > 0
+            order by mileage_distance, listing_id::text limit 6
+          ) examples
+          join listing_snapshots candidate on candidate.id = examples.snapshot_id
+          join listings l on l.id = examples.listing_id
+        ), '[]') as "comparableListings"
       from comparable_prices
       where price > 0
     `,
@@ -1063,7 +1070,7 @@ async function getMarketOverTime(sql: Sql, filters: ListingFiltersQuery): Promis
           sighting.listing_id,
           max(sighting.seen_at) as seen_at
         from selected_runs run
-        join listing_sightings sighting on sighting.crawl_run_id = run.id
+        join all_listing_sightings sighting on sighting.crawl_run_id = run.id
         ${restrictListings ? "join matching_listings matching on matching.listing_id = sighting.listing_id" : ""}
         group by run.bucket_start, run.crawl_kind, sighting.listing_id
       ),

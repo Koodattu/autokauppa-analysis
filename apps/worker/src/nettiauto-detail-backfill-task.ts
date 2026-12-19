@@ -300,7 +300,7 @@ async function seedDetailBackfillTargets(
             or listing.canonical_source_url !~ '^https://www\\.nettiauto\\.com/'
             or not exists (
               select 1
-              from listing_sightings sighting
+              from all_listing_sightings sighting
               join source_search_queries source_query on source_query.id = sighting.search_query_id
               where sighting.listing_id = listing.id
                 and source_query.source = 'nettiauto'
@@ -343,7 +343,7 @@ async function seedDetailBackfillTargets(
         and (${targetLimit === 0} or listing.current_availability in ('active', 'sold'))
         and exists (
           select 1
-          from listing_sightings sighting
+          from all_listing_sightings sighting
           join source_search_queries source_query on source_query.id = sighting.search_query_id
           where sighting.listing_id = listing.id
             and source_query.source = 'nettiauto'
@@ -502,7 +502,7 @@ async function pumpDetailBackfill(
       where target.run_id = ${runId}
         and not exists (
           select 1
-          from listing_sightings sighting
+          from all_listing_sightings sighting
           join source_search_queries source_query on source_query.id = sighting.search_query_id
           where sighting.listing_id = target.listing_id
             and source_query.source = 'nettiauto'
@@ -562,7 +562,7 @@ async function pumpDetailBackfill(
     join listings listing on listing.id = target.listing_id
     join lateral (
       select sighting.search_query_id, source_query.priority
-      from listing_sightings sighting
+      from all_listing_sightings sighting
       join source_search_queries source_query on source_query.id = sighting.search_query_id
       where sighting.listing_id = listing.id
         and source_query.source = 'nettiauto'

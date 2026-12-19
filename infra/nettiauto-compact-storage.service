@@ -1,0 +1,11 @@
+[Unit]
+Description=Compact old Nettiauto observations in bounded batches
+After=docker.service
+ConditionPathExists=/etc/nettiauto-analytics/periodic-storage.enabled
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/projects/nettiauto-analytics
+Environment=STORAGE_WINDOW=nettiauto_analytics
+ExecStart=/bin/sh infra/compact-storage.sh periodic
+TimeoutStartSec=90s
