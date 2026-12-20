@@ -129,6 +129,39 @@ describeDatabase("PostgreSQL product integration", () => {
       medianAskingPriceEur: 10000, averageObservedSoldPriceEur: null });
   });
 
+  it("counts each first sold observation once across complete runs and respects earlier evidence outside the window", async () => {
+    const sold = await insertSourceQuery("sold", "newly-sold");
+    const current = await insertSourceQuery("current", "active-before-sale");
+    const active = await insertRun(current, "current", "2026-07-01T10:00:00Z");
+    await insertObservation(active, current, "current", "changed", "active", "2026-07-01T09:00:00Z", 12000);
+    async function add(day: string, prices: Record<string, number>) {
+      const run = await insertRun(sold, "sold", day + "T10:00:00Z");
+      for (const [id, price] of Object.entries(prices)) {
+        await insertObservation(run, sold, "sold", id, "sold", day + "T09:00:00Z", price);
+      }
+      return run;
+    }
+    await add("2026-07-02", { old: 30000 });
+    const partial = await add("2026-07-22", { early: 5000 });
+    await sql`update crawl_runs set is_complete = false, status = 'partial' where id = ${partial}`;
+    await add("2026-08-03", { old: 19000, changed: 10000, unpriced: 0, early: 11000 });
+    await add("2026-08-27", { changed: 9000, unpriced: 12000, recent: 10000, another: 16000, outside: 25000 });
+    await add("2026-09-11", { recent: 8000, old: 17000 });
+
+    const filters = { availability: "sold", interval: "month", from: "2026-07-01", to: "2026-09-30", priceMax: 20000 };
+    const full = await getAnalyticsTimeSeries(sql, listingFiltersQuerySchema.parse(filters));
+    expect(full.marketOverTime[0]).toMatchObject({ firstSeenSoldPriceSampleSize: null, averageFirstSeenSoldPriceEur: null });
+    expect(full.marketOverTime[1]).toMatchObject({
+      observedSoldPriceSampleSize: 4, firstSeenSoldPriceSampleSize: 3,
+      medianFirstSeenSoldPriceEur: 10000, averageFirstSeenSoldPriceEur: 12000,
+    });
+    expect(full.marketOverTime[2]).toMatchObject({ firstSeenSoldPriceSampleSize: 0, medianFirstSeenSoldPriceEur: null });
+    const narrow = await getAnalyticsTimeSeries(sql, listingFiltersQuerySchema.parse({
+      ...filters, availability: "all", make: "Toyota", model: "Corolla", from: "2026-08-01",
+    }));
+    expect(narrow.marketOverTime[0]).toMatchObject({ firstSeenSoldPriceSampleSize: 3, averageFirstSeenSoldPriceEur: 12000 });
+  });
+
   it("distinguishes an unobserved sold period from an observed zero", async () => {
     const currentQueryId = await insertSourceQuery("current", "current-test");
     const soldQueryId = await insertSourceQuery("sold", "sold-test");

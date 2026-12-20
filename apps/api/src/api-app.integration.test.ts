@@ -89,6 +89,34 @@ describeDatabase("ApiApp PostgreSQL scenarios", () => {
     });
   });
 
+  it("serves both default pages from warmed entries while a different research query still needs SQL", async () => {
+    const client = createSqlClient(testDatabaseUrl, 2, 500);
+    try {
+      const warmed = createApiApp({ sql: client, config, logger });
+      const get = (path: string) => warmed.fetch(new Request("http://api.test" + path));
+      await warmed.warmMarketCaches();
+      expect((await get("/ready")).status).toBe(200);
+
+      // A cache miss would have to wait for this lock and hit the statement timeout.
+      await sql.begin(async (transaction) => {
+        await transaction`lock table listings in access exclusive mode`;
+        for (const path of [
+          "/analytics/time-series?interval=month",
+          "/analytics/research?interval=month",
+          "/filters?make=Honda",
+          "/market/dataset",
+          "/analytics/research?availability=current",
+        ]) {
+          expect((await get(path)).status, path).toBe(200);
+        }
+        expect((await get("/analytics/research?make=Honda")).status).toBe(503);
+      });
+      expect((await get("/analytics/research?make=Honda")).status).toBe(200);
+    } finally {
+      await closeSqlClient(client);
+    }
+  });
+
   it("cancels over-budget API SQL and leaves the connection reusable without changing other clients", async () => {
     const boundedSql = createSqlClient(testDatabaseUrl, 1, 50);
     try {

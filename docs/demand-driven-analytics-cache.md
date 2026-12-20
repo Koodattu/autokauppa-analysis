@@ -6,9 +6,11 @@ all-market snapshots and historical time series warm after their five-minute TTL
 Snapshot and time-series refreshes averaged about seven and nine seconds and
 repeated database work even when those endpoints had no visitors.
 
-The API now loads analytics only when requested. Startup and idle time do not
-run analytics queries. The unused prewarm method, startup call, sweep timer and
-default-refresh API have been removed.
+The production API now warms five entries once at startup. The homepage and
+research page share monthly history for all listings. The other entries are
+the default research summary, current-listings research, the filter catalog
+and the dataset overview. Two loads run at a time. Development and test starts
+stay idle. No recurring sweep runs in any environment.
 
 Existing bounded in-memory caches retain their five-minute TTL, query-specific
 keys and concurrent-request deduplication. A cold request waits for its query;
@@ -17,10 +19,11 @@ refresh. A failed refresh retains the last good value and can retry on a later
 request. There is no timer-driven retry or refresh. As before, a stale response
 may be returned on the first request after a quiet period.
 
-The first uncached broad historical request can therefore take several seconds,
-especially after an API restart. Existing database and HTTP deadlines still
-apply. The frontend's three small homepage cache entries and crawler controls
-are unchanged; no additional disk cache or database migration is introduced.
+During warm-up, /health stays available and /ready returns 503. Once the queue
+finishes or 40 seconds pass, /ready requires the usual database and migration
+checks. The deadline skips queued work. In-flight SQL keeps its statement
+timeout. Failed or skipped entries load on demand. A custom search can still
+be slow on its first request.
 
 Deploy only the API under the existing auto-deployment maintenance lock, using
 the production compose override and `--no-deps --no-build` after building the

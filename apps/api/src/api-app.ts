@@ -44,6 +44,7 @@ import {
   listingSummariesResponseSchema,
   listingSearchResponseSchema,
   listingSearchUrlFilter,
+  listingSearchQuerySchema,
   marketOverviewResponseSchema,
   publicListingDetailResponseSchema,
   researchResponseSchema,
@@ -72,6 +73,7 @@ const RESPONSE_CACHE_TTL_MS = 5 * 60 * 1000;
 const RESPONSE_CACHE_MAX_ENTRIES = 32;
 
 export interface ApiApp {
+  warmMarketCaches(): Promise<void>;
   fetch(request: Request): Response | Promise<Response>;
 }
 
@@ -124,6 +126,48 @@ const overviewCache = new ResponseCache({
   name: "dataset-overview", ttlMs: RESPONSE_CACHE_TTL_MS, maxEntries: 1,
   key: () => "overview", loader: () => getDatasetOverview(sql), logger, now,
 });
+
+// The homepage and unfiltered research share the same monthly history.
+// Use the request caches so an early visitor joins any load already in flight.
+let warming = false;
+async function warmMarketCaches() {
+  const market = { availability: "all", interval: "month" } as const;
+  const loads = [
+    () => analyticsTimeSeriesCache.get(market),
+    () => researchCache.get(listingSearchQuerySchema.parse(market)),
+    () => filterMetadataCache.get(null),
+    () => overviewCache.get(undefined),
+    () => researchCache.get(listingSearchQuerySchema.parse({ availability: "current" })),
+  ];
+  const startedAt = now();
+  let loaded = 0;
+  let failed = 0;
+  warming = true;
+  const deadline = setTimeout(() => {
+    warming = false;
+    logger.warn({ loaded, failed, skipped: loads.length }, "Market cache startup deadline reached");
+  }, 40_000);
+
+  async function loadNext() {
+    while (warming) {
+      const load = loads.shift();
+      if (!load) break;
+      try {
+        await load();
+        loaded++;
+      } catch {
+        // ResponseCache logs the error and allows the next request to retry.
+        failed++;
+      }
+    }
+  }
+
+  // Keep the remaining database connections available to normal requests.
+  await Promise.all([loadNext(), loadNext()]);
+  clearTimeout(deadline);
+  warming = false;
+  logger.info({ loaded, failed, skipped: loads.length, durationMs: now() - startedAt }, "Market cache startup finished");
+}
 
 const app = new Hono();
 const publicQueryLimiter = new FixedWindowRateLimiter({ limit: 120, windowMs: 60_000 });
@@ -226,6 +270,7 @@ app.get("/health", (c) => {
 });
 
 app.get("/ready", async (c) => {
+  if (warming) return c.json({ service: "api", status: "not_ready" }, 503);
   const [row] = await sql<{ databaseReady: boolean; migrationsReady: boolean }[]>`
     select
       true as "databaseReady",
@@ -618,5 +663,6 @@ function analyticsTimeSeriesCacheKey(query: ListingFiltersQuery) {
 
 return {
   fetch: app.fetch,
+  warmMarketCaches,
 };
 }

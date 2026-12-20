@@ -49,10 +49,34 @@ describe("research history journey", () => {
     const container = document.createElement("div");
     container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({}) }));
     expect(container.querySelector<HTMLSelectElement>('[name="availability"]')!.value).toBe("all");
-    expect(container.querySelector(".trend-notes")?.textContent).toContain("Dashed lines");
+    expect(container.querySelector(".trend-notes")?.textContent).toContain("Lines interpolate across gaps");
+    const line = container.querySelector(".trend-plot .asking line")!;
+    expect(line.getAttribute("x1")).toBe("0%");
+    expect(line.getAttribute("x2")).toBe("100%");
+    expect(line.hasAttribute("stroke-dasharray")).toBe(false);
+    expect(container.querySelectorAll(".trend-plot .asking circle")).toHaveLength(2);
+    expect(container.querySelectorAll(".period-links tbody tr")[1].textContent).toContain("No prices");
     expect(container.querySelectorAll(".period-links tbody tr")).toHaveLength(3);
     expect(container.querySelector(".price-keys")?.textContent).toContain("+10%");
     expect(container.textContent).toContain("Sale prices are unknown");
+  });
+
+  it("separates first sold detections from the archive and identifies the starting collection", async () => {
+    const archive = {
+      ...point("2026-09-07", 10000), includesSoldRun: true, observedSoldPriceSampleSize: 24,
+      medianObservedSoldPriceEur: 9600, firstSeenSoldPriceSampleSize: null, medianFirstSeenSoldPriceEur: null,
+    };
+    api.series.mockResolvedValueOnce({ appliedFilters: { availability: "all", interval: "week" },
+      marketOverTime: [archive, { ...archive, bucket: "2026-09-14", firstSeenSoldPriceSampleSize: 3, medianFirstSeenSoldPriceEur: 7200 }] });
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({}) }));
+    const rows = container.querySelectorAll(".period-links tbody tr");
+    expect(rows[0].lastElementChild?.textContent).toContain("Baseline");
+    expect(rows[1].children[2].textContent).toBe("9\u00a0600 € · 24 prices");
+    expect(rows[1].children[3].textContent).toBe("7\u00a0200 € · 3 prices");
+    expect(container.querySelector(".price-keys .first-sold")?.textContent).toContain("First seen sold");
+    expect(container.querySelector(".price-keys .first-sold b")).toBeNull();
+    expect(container.querySelectorAll(".trend-plot .first-sold path")).toHaveLength(1);
   });
 
   it("compares asking prices separately and suppresses a sparse sold comparison", async () => {

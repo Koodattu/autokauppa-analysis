@@ -13,7 +13,9 @@ export default function MethodologyPage() {
       <section className="page-heading compact-heading"><h1>Data guide</h1></section>
       <article className="panel methodology-content">
         <section>
-          <h2>What does marked sold mean?</h2>
+          <h2 id="sold">What do the two sold lines mean?</h2>
+          <p><strong>Sold archive</strong> includes every matching priced listing in the last complete sold collection of each period. A car can appear in several periods.</p>
+          <p><strong>First seen sold</strong> counts each listing once, at its first recorded sold price if available. The first complete collection sets the baseline. Later complete collections exclude cars already seen as sold, even in a partial collection. Detection can be weeks after a sale.</p>
           <p>Nettiauto placed the listing in its sold results. The price shown there is an advertised price. We cannot confirm a sale or its final price. A listing that disappears is not counted as sold.</p>
         </section>
         <section>
@@ -23,7 +25,7 @@ export default function MethodologyPage() {
         </section>
         <section>
           <h2>Why are there gaps?</h2>
-          <p>Each period uses the last complete collection for each search. Current and sold listings can be collected on different days. A dashed segment bridges periods with no usable prices. No missing value is estimated.</p>
+          <p>Asking prices use the last complete collection for each search in the period. Current and sold listings can be collected on different days. Straight lines connect recorded prices. Gaps have no sample or price in the table.</p>
           <p>The percentage change compares the first and last available prices in the chart when each has at least five observations. A different mix of cars can move the average or median.</p>
         </section>
         <section>

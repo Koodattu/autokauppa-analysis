@@ -1120,7 +1120,55 @@ async function getMarketOverTime(sql: Sql, filters: ListingFiltersQuery): Promis
     params,
   );
 
-  return rows.map(normalizeMarketOverTimePoint);
+  const points = rows.map(normalizeMarketOverTimePoint);
+  if (!points.some(point => point.includesSoldRun)) return points;
+
+  // The archive uses the last complete run per period. First detections use
+  // every complete run after that search's baseline. Check earlier evidence
+  // across all dates, filters and run states, even if it had no usable price.
+  const firstSold = await sql.unsafe<{
+    bucket: string;
+    firstSeenSoldPriceSampleSize: number;
+    averageFirstSeenSoldPriceEur: number | null;
+    medianFirstSeenSoldPriceEur: number | null;
+  }[]>(`
+    with eligible_runs as materialized (
+      select cr.id, date_trunc('${interval}', cr.finished_at)::date as bucket
+      from crawl_runs cr
+      ${runTimeFilter.whereSql} and cr.crawl_kind = 'sold'
+        and exists (
+          select 1 from crawl_runs previous
+          where previous.search_query_id = cr.search_query_id and previous.crawl_kind = 'sold'
+            and previous.status = 'completed' and previous.is_complete
+            and previous.finished_at < cr.finished_at
+        )
+    ), first_prices as materialized (
+      select s.raw_listing_record_id, s.observed_sold_price_eur as price
+      from listing_snapshots s
+      ${whereSql} and s.availability = 'sold' and s.observed_sold_price_eur > 0
+        and exists (select 1 from eligible_runs)
+        and not exists (
+          select 1 from listing_snapshots earlier
+          where earlier.listing_id = s.listing_id and earlier.availability = 'sold'
+            and (earlier.observed_at, earlier.created_at, earlier.id) < (s.observed_at, s.created_at, s.id)
+        )
+    )
+    select run.bucket::text as bucket, count(p.price)::int as "firstSeenSoldPriceSampleSize",
+      avg(p.price)::float8 as "averageFirstSeenSoldPriceEur",
+      (percentile_cont(0.5) within group (order by p.price))::int as "medianFirstSeenSoldPriceEur"
+    from eligible_runs run
+    left join (first_prices p join raw_listing_records r on r.id = p.raw_listing_record_id)
+      on r.crawl_run_id = run.id
+    group by run.bucket
+  `, params);
+  const byBucket = new Map(firstSold.map(row => [row.bucket, row]));
+  return points.map(point => ({
+    ...point,
+    firstSeenSoldPriceSampleSize: null,
+    averageFirstSeenSoldPriceEur: null,
+    medianFirstSeenSoldPriceEur: null,
+    ...byBucket.get(point.bucket),
+  }));
 }
 
 export function normalizeMarketOverTimePoint(

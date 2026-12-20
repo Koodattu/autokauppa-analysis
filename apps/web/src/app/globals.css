@@ -28,6 +28,7 @@
   --public-border-tooltip: var(--line);
   --public-chart-asking: var(--accent);
   --public-chart-sold: light-dark(#be5017, #ffac6f);
+  --public-chart-first-sold: light-dark(#007564, #59dfbf);
   --public-chart-count: var(--foreground);
   --public-chart-history: var(--muted);
   --public-chart-grid: var(--line);

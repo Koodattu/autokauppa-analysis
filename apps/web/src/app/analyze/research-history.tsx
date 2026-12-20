@@ -11,10 +11,16 @@ const monthLabel = new Intl.DateTimeFormat("en-FI", { month: "short", year: "num
 
 type Series = AnalyticsTimeSeriesResponse;
 type Point = Series["marketOverTime"][number];
-type Lane = "asking" | "sold";
-const names = { asking: "Asking", sold: "Marked sold" };
-const count = (p: Point, lane: Lane) => (lane === "asking" ? p.askingPriceSampleSize : p.observedSoldPriceSampleSize);
+type Lane = "asking" | "sold" | "first-sold";
+const names = { asking: "Asking", sold: "Sold archive", "first-sold": "First seen sold" };
+
+function count(p: Point, lane: Lane) {
+  if (lane === "first-sold") return p.firstSeenSoldPriceSampleSize ?? 0;
+  return lane === "asking" ? p.askingPriceSampleSize : p.observedSoldPriceSampleSize;
+}
+
 function price(p: Point, lane: Lane, average: boolean) {
+  if (lane === "first-sold") return (average ? p.averageFirstSeenSoldPriceEur : p.medianFirstSeenSoldPriceEur) ?? null;
   return lane === "asking"
     ? ((average ? p.averageAskingPriceEur : p.medianAskingPriceEur) ?? null)
     : ((average ? p.averageObservedSoldPriceEur : p.medianObservedSoldPriceEur) ?? null);
@@ -41,11 +47,10 @@ function periodHref(params: WebSearchParams, series: Series, point: Point, compa
 }
 
 function extent(groups: Series[], average: boolean) {
-  const values = groups.flatMap((group) =>
-    group.marketOverTime.flatMap((p) =>
-      [price(p, "asking", average), price(p, "sold", average)].filter((v) => v !== null),
-    ),
-  );
+  const values = groups.flatMap(group => {
+    const lanes = priceLanes(group);
+    return group.marketOverTime.flatMap(p => lanes.map(lane => price(p, lane, average)).filter(v => v !== null));
+  });
   if (!values.length) return [0, 1000];
   const low = Math.min(...values),
     high = Math.max(...values);
@@ -131,7 +136,7 @@ function PriceSeries({
   const [cursor, setCursor] = useState<number | null>(null);
   const index = Math.min(cursor ?? rows.length - 1, rows.length - 1);
   const row = rows[index];
-  const lanes = priceLanes(availability);
+  const lanes = priceLanes(series);
   const x = (i: number) => (rows.length === 1 ? 50 : (i * 100) / (rows.length - 1));
   const y = (value: number) => 100 - ((value - low) * 100) / (high - low);
   const short = interval === "month" ? formatMonthYear : formatMonthDay;
@@ -164,7 +169,7 @@ function PriceSeries({
           {[filters.make, filters.model].filter(Boolean).join(" ") || "All makes"}
         </h3>
       )}
-      <div className="price-keys">
+      <div className={lanes.length === 3 ? "price-keys three-series" : "price-keys"}>
         {lines.map(({ lane, last, first, delta }) => (
           <div key={lane} className={lane}>
             <span>
@@ -203,6 +208,7 @@ function PriceSeries({
                 <g className={lane} key={lane}>
                   {points.map(({ value, i, p }, j) => {
                     const prev = points[j - 1];
+                    const boundary = prev?.i !== i - 1 || points[j + 1]?.i !== i + 1;
                     return (
                       <g key={i}>
                         {prev && (
@@ -213,17 +219,18 @@ function PriceSeries({
                             y2={y(value) + "%"}
                             stroke="currentColor"
                             strokeWidth="2.4"
-                            strokeDasharray={prev.i + 1 === i ? undefined : "4 6"}
                           />
                         )}
-                        {(points.length < 60 || i === index || !j || j === points.length - 1) && (
+                        {(points.length < 60 || i === index || boundary || count(p, lane) < 5) && (
                           <svg x={x(i) + "%"} y={y(value) + "%"} width="1" height="1" overflow="visible">
                             <g
                               stroke="currentColor"
                               strokeWidth="2"
                               fill={count(p, lane) < 5 ? "var(--panel)" : "currentColor"}
                             >
-                              {lane === "sold" ? (
+                              {lane === "first-sold" ? (
+                                <path d="M0 -4.5 4.5 0 0 4.5 -4.5 0Z" />
+                              ) : lane === "sold" ? (
                                 <rect x="-3.5" y="-3.5" width="7" height="7" />
                               ) : (
                                 <circle r={i === index ? 5 : 3} />
@@ -242,7 +249,7 @@ function PriceSeries({
                 y1="0"
                 y2="100%"
                 stroke="var(--muted)"
-                strokeDasharray="2 4"
+                opacity="0.5"
               />
             </svg>
             {ticks.map((i) => (
@@ -304,9 +311,9 @@ function PriceSeries({
       )}
       <div className="trend-notes">
         {lines.some((line) => line.delta !== null) && <span>Changes can reflect a different mix of cars.</span>}
-        {gaps && <span>Dashed lines mark missing collections or prices.</span>}
+        {gaps && <span>Lines interpolate across gaps. Only markers show observations.</span>}
         {sparse && <span>Hollow points have fewer than five prices.</span>}
-        {availability !== "current" && <span>Sold listings show advertised prices. Sale prices are unknown.</span>}
+        {availability !== "current" && <span><Link href="/methodology#sold">Sold listings</Link> show advertised prices. Sale prices are unknown.</span>}
       </div>
       {!!rows.length && <PeriodTable series={series} compare={compare} average={average} params={params} />}
     </section>
@@ -317,11 +324,16 @@ function periodLabel(interval: Series["appliedFilters"]["interval"]) {
   return interval === "month" ? (bucket: string) => monthLabel.format(new Date(bucket)) : formatDate;
 }
 
-function priceLanes(availability: Series["appliedFilters"]["availability"]): Lane[] {
-  return availability === "all" ? ["asking", "sold"] : [availability === "current" ? "asking" : "sold"];
+function priceLanes(series: Series): Lane[] {
+  const { availability } = series.appliedFilters;
+  if (availability === "current") return ["asking"];
+  const lanes: Lane[] = availability === "all" ? ["asking", "sold"] : ["sold"];
+  if (series.marketOverTime.some(p => p.firstSeenSoldPriceSampleSize !== undefined)) lanes.push("first-sold");
+  return lanes;
 }
 
 function valueLabel(p: Point, lane: Lane, average: boolean) {
+  if (lane === "first-sold" && p.includesSoldRun && p.firstSeenSoldPriceSampleSize === null) return "– Baseline";
   const v = price(p, lane, average);
   if (v !== null)
     return (
@@ -347,10 +359,10 @@ const PeriodTable = memo(function PeriodTable({
 }) {
   const {
     marketOverTime: rows,
-    appliedFilters: { interval, availability },
+    appliedFilters: { interval },
   } = series;
   const label = periodLabel(interval);
-  const lanes = priceLanes(availability);
+  const lanes = priceLanes(series);
   const period = { day: "Day", week: "Week of", month: "Month" }[interval];
   return (
     <details className="period-links">
