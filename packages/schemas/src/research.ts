@@ -11,7 +11,11 @@ export const researchResponseSchema = z.object({
   observedTo: z.string().nullable(),
   historyFrom: z.string().nullable(),
   historyTo: z.string().nullable(),
-  summary: distribution.extend({ medianMileage: number, medianYear: number }),
+  summary: distribution.extend({
+    medianMileage: number, medianYear: number,
+    askingMedian: number.optional(), soldMedian: number.optional(),
+    askingCount: count.optional(), soldCount: count.optional(),
+  }),
   fields: z.object({ mileage: count, year: count, fuel: count, transmission: count, body: count }).strict(),
   priceBands: z.array(z.object({ from: z.number(), to: number, count }).strict()),
   yearMileage: z.array(distribution.extend({ year: z.number(), mileageFrom: z.number() })),

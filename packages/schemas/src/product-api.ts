@@ -36,6 +36,8 @@ export const marketOverTimePointSchema = z
     newListingCount: z.number().int().nonnegative(),
     includesCurrentRun: z.boolean(),
     includesSoldRun: z.boolean(),
+    averageAskingPriceEur: nullableNumber.optional(),
+    averageObservedSoldPriceEur: nullableNumber.optional(),
     medianAskingPriceEur: nullableNumber,
     medianObservedSoldPriceEur: nullableNumber,
     sampleSize: z.number().int().nonnegative(),

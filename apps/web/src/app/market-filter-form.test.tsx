@@ -41,6 +41,32 @@ async function selectMake(value: string) {
 }
 
 describe("market model options", () => {
+  it("searches makes and models by keyboard and keeps the requested year window even outside the observed range", async () => {
+    await act(async () => root!.render(<MarketFilterForm key="research" action="/analyze" variant="analytics" filters={filters} params={{}} />));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      ...filters, models: ["Accord", "Civic"], yearRange: { min: 2016, max: 2020 },
+    })));
+    async function choose(index: number, text: string) {
+      const input = container.querySelectorAll<HTMLInputElement>('input[role="combobox"]')[index];
+      await act(async () => {
+        input.focus();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      expect(container.querySelectorAll('[role="option"]')).toHaveLength(1);
+      await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+    }
+    await choose(0, "hon");
+    await choose(1, "ivi");
+    container.querySelector<HTMLInputElement>('[name="modelYear"]')!.value = "2015";
+    container.querySelector<HTMLInputElement>('[name="modelYearTo"]')!.value = "2018";
+    await act(async () => { container.querySelector("form")!.requestSubmit(); });
+    const url = new URL(push.mock.calls[0][0], "https://example.test");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      make: "Honda", model: "Civic", modelYearFrom: "2015", modelYearTo: "2018", availability: "all",
+    });
+  });
+
   it("applies listing filters while keeping the sort and returning to the first results page", async () => {
     await act(async () => root!.render(<MarketFilterForm key="listing-scope" action="/listings" variant="listings" filters={filters}
       params={{ make: "Toyota", availability: "all", sort: "priceAsc", page: "3" }} resultAnchor="listing-results" />));

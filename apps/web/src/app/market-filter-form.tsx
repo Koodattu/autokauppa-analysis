@@ -2,11 +2,21 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { analysisQueryUrlFilter, listingSearchUrlFilter } from "@nettiauto/schemas";
 import type { FilterMetadata } from "@/lib/api";
 import { formatPageFilters, singleSearchParam as single, type WebSearchParams } from "@/lib/url-filter-navigation";
-import { selectedFilterLabels } from "@/lib/market-scope";
+import { SearchPicker } from "./search-picker";
+import { Icon } from "./ui-icon";
+
+async function fetchOptions(make: string, request: AbortController): Promise<FilterMetadata> {
+  const query = new URLSearchParams(make ? { make } : {});
+  const response = await fetch((process.env.NEXT_PUBLIC_API_BASE_PATH ?? "/api") + "/filters?" + query, {
+    signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
+  });
+  if (!response.ok) throw new Error("Model options request failed.");
+  return response.json();
+}
 
 export type PageSearchParams = WebSearchParams;
 
@@ -16,10 +26,19 @@ type MarketFilterFormProps = {
   params: PageSearchParams;
   variant: "analytics" | "listings";
   comparisonBase?: string;
+  rememberSearch?: boolean;
   resultAnchor?: "primary-research" | "comparison-research" | "listing-results";
 };
 
-export function MarketFilterForm({ action, filters, params, variant, comparisonBase, resultAnchor }: MarketFilterFormProps) {
+export function MarketFilterForm({
+  action,
+  filters,
+  params,
+  variant,
+  comparisonBase,
+  resultAnchor,
+  rememberSearch,
+}: MarketFilterFormProps) {
   const router = useRouter();
   const formId = useId();
   const initialMake = single(params.make);
@@ -35,6 +54,21 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
   const [isPending, startTransition] = useTransition();
   const modelRequest = useRef<AbortController | null>(null);
   useEffect(() => () => modelRequest.current?.abort(), []);
+  // A restored home search starts with the unfiltered catalog.
+  const restore = Boolean(rememberSearch && initialMake);
+  useEffect(() => {
+    if (!restore) return;
+    const controller = new AbortController();
+    fetchOptions(initialMake, controller)
+      .then((metadata) => {
+        if (!controller.signal.aborted) setOptions(metadata);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setModelsError("Models unavailable.");
+      });
+    modelRequest.current = controller;
+    return () => controller.abort();
+  }, [restore, initialMake]);
   const advancedCount = countAdvancedFilters(params);
   const selectedCount = countSelectedFilters(params, variant);
   const resetParams = new URLSearchParams(comparisonBase ?? "");
@@ -46,10 +80,12 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
       if (key.startsWith("compar") && typeof value === "string") resetParams.set(key, value);
     }
   }
-  const resetHref = (resetParams.size ? `${action}?${resetParams}` : action) + (resultAnchor ? `#${resultAnchor}` : "");
-  const selectedFilters = selectedFilterLabels(params, variant);
+  const resetHref = rememberSearch
+    ? "/"
+    : (resetParams.size ? `${action}?${resetParams}` : action) + (resultAnchor ? `#${resultAnchor}` : "");
+  const [expanded, setExpanded] = useState(advancedCount > 0);
   const validationProps = (name: string) =>
-    invalidFields.includes(name)
+    invalidFields.includes(name) || (name === "modelYear" && invalidFields.includes("modelYearFrom"))
       ? { "aria-invalid": true as const, "aria-describedby": `${formId}-validation` }
       : {};
 
@@ -58,11 +94,11 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
     const request = new AbortController();
     modelRequest.current = request;
     setSelectedMake(make);
-    setSelectedModel("");
+    if (make !== selectedMake) setSelectedModel("");
     setModelsError("");
     setModelStatus(make ? `Loading models for ${make}.` : "");
 
-    if (make === initialMake) {
+    if (make === (rememberSearch ? "" : initialMake)) {
       setOptions(filters);
       setModelsLoading(false);
       setModelStatus(make ? `${filters.models.length} models available for ${make}.` : "");
@@ -71,15 +107,7 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
 
     setModelsLoading(true);
     try {
-      const query = new URLSearchParams(make ? { make } : {});
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_BASE_PATH ?? "/api"}/filters?${query.toString()}`,
-        { signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]) },
-      );
-      if (!response.ok) {
-        throw new Error("Model options request failed.");
-      }
-      const metadata = (await response.json()) as FilterMetadata;
+      const metadata = await fetchOptions(make, request);
       if (modelRequest.current === request && !request.signal.aborted) {
         setOptions(metadata);
         setModelStatus(make ? `${metadata.models.length} models available for ${make}.` : "");
@@ -97,12 +125,32 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
     }
   }
 
+  const moreFilters = (
+    <button
+      type="button"
+      className="secondary-button"
+      aria-expanded={expanded}
+      aria-controls={formId + "-extra"}
+      onClick={() => setExpanded(!expanded)}
+    >
+      <Icon name="filters" />
+      More filters{advancedCount ? " (" + advancedCount + ")" : ""}
+    </button>
+  );
+
   return (
     <form
-      className="filter-surface"
+      className="market-form"
       action={action}
       method="get"
-      aria-label={comparisonBase !== undefined ? "Comparison research filters" : action === "/analyze" ? "Primary research filters" : "Listing filters"}
+      noValidate
+      aria-label={
+        comparisonBase !== undefined
+          ? "Comparison research filters"
+          : action === "/analyze"
+            ? "Primary research filters"
+            : "Listing filters"
+      }
       aria-busy={isPending}
       onChange={() => {
         if (formError) {
@@ -113,285 +161,198 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
         }
       }}
       onSubmit={(event) => {
-        const validation = validateFilterForm(event.currentTarget, variant);
-        if (validation) {
-          event.preventDefault();
+        event.preventDefault();
+        const result = parseFilterForm(event.currentTarget, variant);
+        if (!result.ok) {
+          const validation = result.error;
           setFormError(validation.message);
           setInvalidFields(validation.fields);
-          const firstInvalidField = event.currentTarget.elements.namedItem(validation.fields[0]);
+          const firstInvalidField = event.currentTarget.elements.namedItem(
+            validation.fields[0] === "modelYearFrom" ? "modelYear" : validation.fields[0],
+          );
           if (firstInvalidField instanceof HTMLElement) {
-            const group = firstInvalidField.closest("details");
-            if (group) group.open = true;
-            firstInvalidField.focus();
+            if (firstInvalidField.closest(".extra-fields")) {
+              setExpanded(true);
+              requestAnimationFrame(() => firstInvalidField.focus());
+            } else firstInvalidField.focus();
           }
           return;
         }
         setFormError("");
         setInvalidFields([]);
-        let href = cleanFilterHref(event, action);
+        const next = formatPageFilters(result.query);
+        let href;
         if (comparisonBase !== undefined) {
           const base = new URLSearchParams(comparisonBase);
           for (const key of [...base.keys()]) if (key.startsWith("compare")) base.delete(key);
-          for (const [key, value] of new URLSearchParams(href.split("?")[1])) {
+          for (const [key, value] of next) {
             base.set(`compare${key[0].toUpperCase()}${key.slice(1)}`, value);
           }
           base.set("comparing", "1");
           href = `/analyze?${base}`;
         } else {
-          const next = new URLSearchParams(href.split("?")[1]);
           for (const [key, value] of Object.entries(params)) {
             if (key.startsWith("compar") && typeof value === "string") next.set(key, value);
           }
           href = `${action}?${next}`;
         }
+        if (rememberSearch) {
+          window.history.replaceState({ ...window.history.state, marketSearch: next.toString() }, "");
+        }
         startTransition(() => router.push(href + (resultAnchor ? `#${resultAnchor}` : "")));
       }}
     >
-      <div className="filter-surface-header">
-        <div>
-          <h2>{comparisonBase !== undefined ? "Comparison group and period" : variant === "analytics" ? "Choose the cars to study" : "Narrow the listings"}</h2>
+      <div className={variant === "listings" ? "criteria listing-criteria" : "criteria"}>
+        <SearchPicker
+          label="Make"
+          name="make"
+          value={selectedMake}
+          choices={filters.makes}
+          placeholder="All makes"
+          onChange={selectMake}
+        />
+        <SearchPicker
+          label="Model"
+          name="model"
+          value={selectedModel}
+          choices={modelsLoading || modelsError ? [] : options.models}
+          placeholder={modelsLoading ? "Loading…" : selectedMake ? "All models" : "Model"}
+          disabled={!selectedMake || modelsLoading || Boolean(modelsError)}
+          onChange={setSelectedModel}
+        />
+        <div className="year-pair">
+          <FilterField label="Year from">
+            <input
+              name="modelYear"
+              type="number"
+              inputMode="numeric"
+              min={options.yearRange.min ?? 1886}
+              max={2100}
+              defaultValue={single(params.modelYear) || single(params.modelYearFrom)}
+              placeholder="Any"
+              {...validationProps("modelYear")}
+            />
+          </FilterField>
+          <FilterField label="Year to">
+            <input
+              name="modelYearTo"
+              type="number"
+              inputMode="numeric"
+              min={1886}
+              max={2100}
+              defaultValue={single(params.modelYear) || single(params.modelYearTo)}
+              placeholder="Any"
+              {...validationProps("modelYearTo")}
+            />
+          </FilterField>
         </div>
-        {selectedCount > 0 ? (
-          <Link className="filter-reset" href={resetHref}>
-            Reset {selectedCount} {selectedCount === 1 ? "filter" : "filters"}
-          </Link>
-        ) : (
-          <span className="filter-scope">All passenger cars</span>
-        )}
-      </div>
-
-      {selectedFilters.length > 0 ? (
-        <div className="applied-filter-row" aria-label="Applied market scope">
-          <span>Applied scope</span>
-          <ul>
-            {selectedFilters.map((filter) => (
-              <li key={filter}>{filter}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      <div className="primary-filters">
-        <FilterField label="Make">
-          <select name="make" value={selectedMake} onChange={(event) => void selectMake(event.target.value)}>
-            <option value="">All makes</option>
-            {filters.makes.map((make) => (
-              <option key={make} value={make}>
-                {make}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-        <FilterField label="Model">
+        <FilterField label="Listings">
           <select
-            name="model"
-            value={selectedModel}
-            disabled={!selectedMake || modelsLoading || Boolean(modelsError)}
-            aria-busy={modelsLoading}
-            onChange={(event) => setSelectedModel(event.target.value)}
+            name="availability"
+            defaultValue={single(params.availability) || (variant === "analytics" ? "all" : "current")}
           >
-            <option value="">
-              {modelsLoading ? "Loading…" : selectedMake ? "All models" : "Pick make"}
-            </option>
-            {!modelsLoading && !modelsError && options.models.map((model) => (
-              <option key={model} value={model}>
-                {model}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-        <FilterField label="Exact model year">
-          <input
-            name="modelYear"
-            type="number"
-            inputMode="numeric"
-            min={options.yearRange.min ?? 1886}
-            max={options.yearRange.max ?? 2100}
-            defaultValue={single(params.modelYear)}
-            placeholder="Any year"
-            {...validationProps("modelYear")}
-          />
-        </FilterField>
-        <FilterField label="Availability">
-          <select name="availability" defaultValue={single(params.availability) || "current"}>
             <option value="all">Current + sold</option>
             <option value="current">Current</option>
-            <option value="sold">Sold</option>
+            <option value="sold">Marked sold</option>
           </select>
         </FilterField>
-        {variant === "listings" ? (
-          <input type="hidden" name="sort" value={single(params.sort) || "firstSeenDesc"} />
-        ) : null}
+        {variant === "listings" && <input type="hidden" name="sort" value={single(params.sort) || "firstSeenDesc"} />}
+        <button type="submit" disabled={isPending}>
+          <Icon name={variant === "analytics" ? "chart" : "search"} />
+          {isPending ? "Updating…" : variant === "analytics" ? "Research prices" : "Show listings"}
+        </button>
+        {variant === "listings" && moreFilters}
       </div>
-
-      <div
-        className={modelsError ? "filter-error" : "sr-only"}
-        id={`${formId}-models`}
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-      >
-        <span>{modelStatus}</span>
-        {modelsError ? (
+      <div role="status" className={modelsError ? "filter-error" : "sr-only"}>
+        {modelsError || modelStatus}
+        {modelsError && (
           <button type="button" onClick={() => void selectMake(selectedMake)}>
             Retry
           </button>
-        ) : null}
+        )}
       </div>
-
-      {formError ? (
-        <p className="filter-error" id={`${formId}-validation`} role="alert">
-          <span>{formError}</span>
+      {formError && (
+        <p className="filter-error" id={formId + "-validation"} role="alert">
+          {formError}
         </p>
-      ) : null}
-
-      {variant === "analytics" && <details className="date-filters" open={Boolean(params.from || params.to || params.interval)}>
-        <summary>Observation dates</summary>
-        <fieldset className="research-window">
-          <legend className="sr-only">Observation dates</legend>
-          <p>Leave dates empty for the latest stored listings. A historical window uses its last complete collections, not an average over the whole window.</p>
-          <div className="filter-group-grid">
-            <FilterField label="Observed from"><input name="from" type="date" defaultValue={single(params.from)} {...validationProps("from")} /></FilterField>
-            <FilterField label="Observed to"><input name="to" type="date" defaultValue={single(params.to)} {...validationProps("to")} /></FilterField>
-            <FilterField label="Time interval"><select name="interval" defaultValue={single(params.interval) || "week"}>
-              <option value="day">Day</option><option value="week">Week</option><option value="month">Month</option>
-            </select></FilterField>
-          </div>
-        </fieldset>
-      </details>}
-
-      <details className="advanced-filters" open={advancedCount > 0}>
-        <summary>
-          <span>Price, mileage and more</span>
-          {advancedCount > 0 ? <span className="filter-count">{advancedCount}</span> : null}
-        </summary>
-        <div className="advanced-filter-groups">
-          <fieldset className="filter-group">
-            <legend>Vehicle range</legend>
-            <p>Leave the year range empty when using an exact model year above.</p>
-            <div className="filter-group-grid">
-              <FilterField label="Year from">
-                <input
-                  name="modelYearFrom"
-                  type="number"
-                  inputMode="numeric"
-                  min={options.yearRange.min ?? 1886}
-                  max={options.yearRange.max ?? 2100}
-                  defaultValue={single(params.modelYearFrom)}
-                  {...validationProps("modelYearFrom")}
-                />
-              </FilterField>
-              <FilterField label="Year to">
-                <input
-                  name="modelYearTo"
-                  type="number"
-                  inputMode="numeric"
-                  min={options.yearRange.min ?? 1886}
-                  max={options.yearRange.max ?? 2100}
-                  defaultValue={single(params.modelYearTo)}
-                  {...validationProps("modelYearTo")}
-                />
-              </FilterField>
-              <FilterField label="Transmission">
-                <select name="transmission" defaultValue={single(params.transmission)}>
-                  <option value="">Any transmission</option>
-                  {options.transmissions.map((transmission) => (
-                    <option key={transmission} value={transmission}>
-                      {transmission}
-                    </option>
-                  ))}
-                </select>
-              </FilterField>
-              <FilterField label="Body style">
-                <select name="bodyType" defaultValue={single(params.bodyType)}>
-                  <option value="">Any body style</option>
-                  {filters.bodyTypes?.map((body) => <option key={body}>{body}</option>)}
-                </select>
-              </FilterField>
-              <FilterField label="Fuel type">
-                <select name="fuelType" defaultValue={single(params.fuelType)}>
-                  <option value="">Any fuel type</option>
-                  {options.fuelTypes.map((fuelType) => (
-                    <option key={fuelType} value={fuelType}>
-                      {fuelType}
-                    </option>
-                  ))}
-                </select>
-              </FilterField>
-            </div>
-          </fieldset>
-
-          <fieldset className="filter-group">
-            <legend>Price and mileage</legend>
-            <p>Use a minimum, maximum, or both.</p>
-            <div className="filter-group-grid">
-              <FilterField label="Price from (€)">
-                <input
-                  name="priceMin"
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  defaultValue={single(params.priceMin)}
-                  {...validationProps("priceMin")}
-                />
-              </FilterField>
-              <FilterField label="Price to (€)">
-                <input
-                  name="priceMax"
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  defaultValue={single(params.priceMax)}
-                  {...validationProps("priceMax")}
-                />
-              </FilterField>
-              <FilterField label="Mileage from (km)">
-                <input
-                  name="mileageMin"
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  defaultValue={single(params.mileageMin)}
-                  {...validationProps("mileageMin")}
-                />
-              </FilterField>
-              <FilterField label="Mileage to (km)">
-                <input
-                  name="mileageMax"
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  defaultValue={single(params.mileageMax)}
-                  {...validationProps("mileageMax")}
-                />
-              </FilterField>
-            </div>
-          </fieldset>
-
-          <fieldset className="filter-group">
-            <legend>Seller and activity</legend>
-            <p>Narrow by seller type or recent observations.</p>
-            <div className="filter-group-grid">
-              <FilterField label="Seller">
-                <select name="sellerType" defaultValue={single(params.sellerType)}>
-                  <option value="">Any seller</option>
-                  {filters.sellerTypes.map((sellerType) => (
-                    <option key={sellerType} value={sellerType}>
-                      {sellerType}
-                    </option>
-                  ))}
-                </select>
-              </FilterField>
-              <FilterField label="Recent activity">
-                <select name="activity" defaultValue={single(params.activity)}><option value="">Any activity</option><option value="firstObserved">First observed in the latest 7 days</option><option value="priceReduced">Price reduced in the latest 7 days</option></select>
-              </FilterField>
-            </div>
-          </fieldset>
-        </div>
-      </details>
-      <div className="filter-actions">
-        <button type="submit" disabled={isPending}>{isPending ? "Updating…" : variant === "analytics" ? "Research prices" : "Show listings"}</button>
-        <span role="status" className="muted">{isPending ? "Updating the selected cars…" : ""}</span>
+      )}
+      <div className="filter-tools">
+        {variant === "analytics" && (
+          <>
+            <FilterField label="Observed from">
+              <input name="from" type="date" defaultValue={single(params.from)} {...validationProps("from")} />
+            </FilterField>
+            <FilterField label="Observed to">
+              <input name="to" type="date" defaultValue={single(params.to)} {...validationProps("to")} />
+            </FilterField>
+            <FilterField label="Interval">
+              <select name="interval" defaultValue={single(params.interval) || "week"}>
+                <option value="day">Daily</option>
+                <option value="week">Weekly</option>
+                <option value="month">Monthly</option>
+              </select>
+            </FilterField>
+          </>
+        )}
+        {variant === "analytics" && moreFilters}
+        {selectedCount > 0 && (
+          <Link
+            className="filter-reset"
+            href={resetHref}
+            onClick={
+              rememberSearch
+                ? (event) => {
+                    event.preventDefault();
+                    window.history.replaceState({ ...window.history.state, marketSearch: undefined }, "");
+                    window.dispatchEvent(new Event("market-reset"));
+                  }
+                : undefined
+            }
+          >
+            Reset {selectedCount} {selectedCount === 1 ? "filter" : "filters"}
+          </Link>
+        )}
+      </div>
+      <div id={formId + "-extra"} className="extra-fields" hidden={!expanded}>
+        {(["priceMin", "priceMax", "mileageMin", "mileageMax"] as const).map((name, i) => (
+          <FilterField key={name} label={["Min price (€)", "Max price (€)", "Min km", "Max km"][i]}>
+            <input
+              name={name}
+              type="number"
+              inputMode="numeric"
+              min="0"
+              defaultValue={single(params[name])}
+              {...validationProps(name)}
+            />
+          </FilterField>
+        ))}
+        {(
+          [
+            ["fuelType", "Fuel", options.fuelTypes],
+            ["transmission", "Transmission", options.transmissions],
+            ["bodyType", "Body style", filters.bodyTypes ?? []],
+            ["sellerType", "Seller", filters.sellerTypes],
+          ] as const
+        ).map(([name, label, values]) => (
+          <FilterField key={name} label={label}>
+            <select name={name} defaultValue={single(params[name])}>
+              <option value="">All</option>
+              {single(params[name]) && !values.includes(single(params[name])) && (
+                <option>{single(params[name])}</option>
+              )}
+              {values.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </FilterField>
+        ))}
+        <FilterField label="Last 7 days">
+          <select name="activity" defaultValue={single(params.activity)}>
+            <option value="">Any activity</option>
+            <option value="firstObserved">First seen</option>
+            <option value="priceReduced">Price cut</option>
+          </select>
+        </FilterField>
       </div>
     </form>
   );
@@ -408,8 +369,6 @@ function FilterField({ label, children }: { label: string; children: React.React
 
 function countAdvancedFilters(params: PageSearchParams) {
   const keys = [
-    "modelYearFrom",
-    "modelYearTo",
     "priceMin",
     "priceMax",
     "mileageMin",
@@ -447,32 +406,27 @@ function countSelectedFilters(params: PageSearchParams, variant: MarketFilterFor
   ];
   return keys.filter((key) => {
     const value = single(params[key]);
-    return value && !(key === "availability" && value === "current") && value !== "week" && value !== "firstSeenDesc";
+    if (key === "interval") return value && value !== "month";
+    return value && !(key === "availability" && value === (variant === "analytics" ? "all" : "current"));
   }).length;
 }
 
-function validateFilterForm(form: HTMLFormElement, variant: MarketFilterFormProps["variant"]) {
+function parseFilterForm(form: HTMLFormElement, variant: MarketFilterFormProps["variant"]) {
+  // A range may start before the first known model year. Validate against
+  // the supported year bounds, not the earliest listing for this make.
+  for (const field of form.querySelectorAll("input")) {
+    if (field.validity.badInput)
+      return { ok: false as const, error: { fields: [field.name], message: field.validationMessage } };
+  }
   const result = urlFilterFor(variant).parse(formSearchParams(form));
-  if (result.ok) {
-    return null;
-  }
-
+  if (result.ok) return result;
   return {
-    message: result.issues[0]?.message ?? "Check the filter values and try again.",
-    fields: [...new Set(result.issues.flatMap((issue) => issue.path.map(String)))],
+    ok: false as const,
+    error: {
+      message: result.issues[0]?.message ?? "Check the filter values and try again.",
+      fields: [...new Set(result.issues.flatMap((issue) => issue.path.map(String)))],
+    },
   };
-}
-
-function cleanFilterHref(event: FormEvent<HTMLFormElement>, action: string) {
-  event.preventDefault();
-  const variant = action === "/listings" ? "listings" : "analytics";
-  const query = formSearchParams(event.currentTarget);
-  const result = urlFilterFor(variant).parse(query);
-  if (!result.ok) {
-    return action;
-  }
-  const value = formatPageFilters(result.query).toString();
-  return value ? `${action}?${value}` : action;
 }
 
 function formSearchParams(form: HTMLFormElement) {
@@ -482,6 +436,13 @@ function formSearchParams(form: HTMLFormElement) {
     if (value) {
       query.set(key, value);
     }
+  }
+  // A single year in an old link populates both ends of the visible range.
+  const start = query.get("modelYear");
+  if (start && start === query.get("modelYearTo")) query.delete("modelYearTo");
+  else if (start) {
+    query.set("modelYearFrom", start);
+    query.delete("modelYear");
   }
   return query;
 }

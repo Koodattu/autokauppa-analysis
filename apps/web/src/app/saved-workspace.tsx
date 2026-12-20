@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "./ui-icon";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -41,10 +42,10 @@ export function SaveCar({ id, title }: { id: string; title: string }) {
   const shortlistFull = saved.shortlist.length >= MAX_SAVED_CARS && !bookmarked;
   return <span className="save-car"><button type="button" className="secondary-button" aria-label={bookmarked ? `Remove ${title} from saved cars` : `Save ${title}`} aria-pressed={bookmarked} disabled={shortlistFull}
     onClick={() => save({ ...saved, shortlist: bookmarked ? saved.shortlist.filter((car) => car.id !== id) : [...saved.shortlist, { id, title: title.slice(0, 200) }] })}>
-    {bookmarked ? "Saved" : shortlistFull ? "Saved list full (20)" : "Save car"}
+    <Icon name="bookmark" />{bookmarked ? "Saved" : shortlistFull ? "Saved list full (20)" : "Save car"}
   </button><button type="button" className="secondary-button" aria-label={`Compare ${title}`} aria-pressed={selected} disabled={full}
     onClick={() => save({ ...saved, cars: selected ? saved.cars.filter((car) => car.id !== id) : [...saved.cars, { id, title: title.slice(0, 200) }] })}>
-    {selected ? "Selected" : full ? "Comparison full (4)" : "Compare"}
+    <Icon name="compare" />{selected ? "Selected" : full ? "Comparison full (4)" : "Compare"}
   </button>{error && <span role="status">{error}</span>}</span>;
 }
 
@@ -76,7 +77,7 @@ export function ContinueComparison({ cars }: { cars: SavedState["cars"] }) {
     <Link className="button-link secondary-button" href="/listings#listing-results" onClick={(event) => {
       if (!save({ ...saved, cars })) event.preventDefault();
     }}>Choose more cars</Link>
-    <span className="muted">Keep {cars.length === 1 ? "this car" : `these ${cars.length} cars`} selected while browsing.{replacesSelection ? " Replaces your current comparison selection." : ""}</span>
+    {replacesSelection && <span className="muted">Replaces your current comparison selection.</span>}
     {error && <span role="status">{error}</span>}
   </div>;
 }
@@ -85,6 +86,7 @@ export function SaveSearch({ href, title }: { href: string; title: string }) {
   const { saved, save, error } = useSaved();
   const savedView = saved.searches.find((search) => search.href === href);
   const full = saved.searches.length >= 12 && !savedView;
+  const [naming, setNaming] = useState(false);
   const [draft, setDraft] = useState<{ href: string; name: string } | null>(null);
   const [savedHref, setSavedHref] = useState<string | null>(null);
   const name = draft?.href === href ? draft.name : savedView?.title ?? title.slice(0, 120);
@@ -98,11 +100,12 @@ export function SaveSearch({ href, title }: { href: string; title: string }) {
       setSavedHref(href);
     }
   }}>
-    <label><span>Name this view</span><input aria-label="Saved view name" value={name} maxLength={120} onChange={(event) => {
+    <label hidden={!naming}><span className="sr-only">Name this view</span><input aria-label="Saved view name" value={name} maxLength={120} onChange={(event) => {
       setDraft({ href, name: event.target.value });
       setSavedHref(null);
     }} /></label>
-    <button className="secondary-button" disabled={full}>{savedView ? "Update saved view" : full ? "Saved views full (12)" : "Save view"}</button>
+    <button className="secondary-button" disabled={full}><Icon name="bookmark" />{savedView ? "Update saved view" : full ? "Saved views full (12)" : "Save view"}</button>
+    {!full && <button className="name-view" type="button" aria-expanded={naming} onClick={() => setNaming(!naming)}>{naming ? "Hide name" : "Rename"}</button>}
     {full && <Link href="/compare">Manage saved views</Link>}
     <ShareLink href={href} /><span role="status">{error || (savedHref === href ? "Saved in this browser." : "")}</span>
   </form>;
@@ -113,7 +116,7 @@ export function ShareLink({ href }: { href: string }) {
   return <span><button type="button" className="secondary-button" onClick={async () => {
     try { await navigator.clipboard.writeText(new URL(href, window.location.origin).href); setMessage("Link copied."); }
     catch { setMessage("Copy the address from your browser to share this view."); }
-  }}>Copy link</button><span className="muted" role="status">{message}</span></span>;
+  }}><Icon name="link" />Copy link</button><span className="muted" role="status">{message}</span></span>;
 }
 
 export function SavedWorkspace() {
@@ -121,8 +124,8 @@ export function SavedWorkspace() {
   const pathname = usePathname();
   const params = useSearchParams();
   const returnTo = `${pathname}${params.size ? `?${params}` : ""}#saved-workspace`;
-  return <section className="panel saved-workspace" id="saved-workspace" tabIndex={-1}><h2>Your saved cars and research</h2>
-    <p className="muted">Keep up to 20 cars and 12 views in this browser. Compare up to four cars at a time. Clearing a comparison keeps your saved cars.</p>
+  return <section className="panel saved-workspace" id="saved-workspace" tabIndex={-1}><h2>Saved in this browser</h2>
+
     {saved.cars.length > 0 && <div className="saved-selection">
       <div><h3>Comparison selection · {saved.cars.length} / 4</h3>
         <ul className="saved-comparison-list">{saved.cars.map((car) => <li key={car.id}>
@@ -138,7 +141,7 @@ export function SavedWorkspace() {
     <div className="saved-views"><h3>Saved views · {saved.searches.length} / 12</h3>
       {saved.searches.length ? <ul>{saved.searches.map((search) => <li key={search.href}><Link href={search.href}>{search.title}</Link> <button className="secondary-button" aria-label={`Remove saved view ${search.title}`} onClick={() => save({ ...saved, searches: saved.searches.filter((item) => item.href !== search.href) })}>Remove</button></li>)}</ul> : <p>Save an <Link href="/analyze">analysis</Link> or <Link href="/listings">search</Link> to return to its filters and observation dates.</p>}
     </div>
-    <p className="muted">Saved cars stay on this device. Copy a comparison or research link to share its view.</p>
+
     {error && <p role="status">{error}</p>}
   </section>;
 }
@@ -173,8 +176,8 @@ function SavedCars({ cars, returnTo }: { cars: SavedState["shortlist"]; returnTo
     <div className="saved-section-heading"><h3>Saved cars · {cars.length} / {MAX_SAVED_CARS}</h3>
       {cars.length > 0 && current && !current.error && <button className="secondary-button" disabled={pending} onClick={refresh}>Refresh evidence</button>}
     </div>
-    {!cars.length ? <p>No saved cars yet. <Link href="/listings">Find cars</Link> and choose Save car to keep candidates here.</p> : <>
-      <p className="muted">Stored prices and availability, with the date each car was observed. Sold listing prices are not confirmed transactions.</p>
+    {!cars.length ? <p>Choose Save car while <Link href="/listings">browsing listings</Link>.</p> : <>
+      <p className="muted">Actual sale prices are unknown.</p>
       <div role="status">{pending ? <p>{current?.items.length ? "Refreshing latest evidence… Previously loaded observations remain visible." : "Loading latest evidence…"}</p>
         : current.error ? <p>{current.items.length ? "Refresh failed. Showing previously loaded observations." : "Latest evidence could not be loaded. Your saved cars are still here."} <button className="secondary-button" onClick={refresh}>Retry</button></p> : null}</div>
       <ul className="saved-car-list">{cars.map((car) => {

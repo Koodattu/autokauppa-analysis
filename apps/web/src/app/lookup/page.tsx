@@ -17,7 +17,7 @@ export default async function Lookup({ searchParams }: { searchParams: Promise<{
   const value = typeof listing === "string" ? listing : "";
   return <main className="shell public-shell"><SiteHeader /><section className="panel page-error">
     <h1>{unavailable ? "Listing lookup is temporarily unavailable" : id ? "This listing has not been collected" : value ? "Check the listing address" : "Find a listing"}</h1>
-    <p id="lookup-guidance">{unavailable ? "Your address is kept below. Try again shortly." : id ? "Try another listing, or research similar cars in the dataset." : "Enter a Nettiauto listing URL or its numeric listing ID."}</p>
+    {value && <p id="lookup-guidance">{unavailable ? "Your address is kept below. Try again shortly." : id ? "Try another listing, or research similar cars in the dataset." : "Use a Nettiauto URL or numeric ID."}</p>}
     <ListingLookupForm value={value} invalid={Boolean(value) && !id} />
     <Link href="/analyze">Research similar cars</Link>
   </section></main>;

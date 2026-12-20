@@ -35,7 +35,7 @@ export function MarketCoverage({
   </>;
   if (compact) {
     return <details className={`market-coverage compact-coverage coverage-${coverage.completeness}`} open={coverage.completeness !== "complete"}>
-      <summary><span className={`status-badge ${status.tone}`}>{status.label}</span> {title.toLowerCase()}</summary>
+      <summary><span className={`status-badge ${status.tone}`}>{status.label}</span>{coverage.completeness !== "complete" && " " + title.toLowerCase()}</summary>
       {content}
     </details>;
   }
@@ -57,7 +57,7 @@ function coverageStatus(completeness: CoverageMetadata["completeness"]) {
     return {
       label: "Collection complete",
       tone: "",
-      description: "The latest collection finished. Individual attributes may still be missing; availability is only as recent as the observation date.",
+      description: "Some listing details may be missing.",
     };
   }
   if (completeness === "partial") {
@@ -76,13 +76,13 @@ function coverageStatus(completeness: CoverageMetadata["completeness"]) {
 
 function includedListings(coverage: CoverageMetadata) {
   if (coverage.includesCurrent && coverage.includesSold) {
-    return "Current and observed-sold";
+    return "Current and marked sold";
   }
   if (coverage.includesCurrent) {
     return "Current listings";
   }
   if (coverage.includesSold) {
-    return "Observed-sold listings";
+    return "Listings marked sold";
   }
   return "No listings";
 }

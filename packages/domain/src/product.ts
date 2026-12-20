@@ -64,11 +64,8 @@ export async function getFilterMetadata(
   sql: Sql,
   filters: Partial<ListingFiltersQuery> = {},
 ): Promise<FilterMetadata> {
-  const facets = await queryFacets(sql, filters);
-  return {
-    ...facets,
-    availability: ["all", "current", "sold"],
-  };
+  const catalog = await loadFilterCatalog(sql);
+  return catalog(filters);
 }
 
 export async function getAnalyticsTrend(
@@ -132,18 +129,13 @@ export async function getMarketOverview(
   sql: Sql,
   query: ListingSearchQuery,
 ): Promise<MarketOverviewResponse> {
-  const [facets, summaryAndCoverage] = await Promise.all([
-    queryFacets(sql, query),
+  const [filters, summaryAndCoverage] = await Promise.all([
+    getFilterMetadata(sql, query),
     getSummaryAndCoverage(sql, query),
   ]);
   const listings = await searchListings(sql, query, {
     coverage: summaryAndCoverage.coverage,
   });
-  const filters = {
-    ...facets,
-    availability: ["all", "current", "sold"] as FilterMetadata["availability"],
-  };
-
   return {
     filters,
     analytics: emptyAnalyticsTrend(query, summaryAndCoverage),
@@ -513,7 +505,7 @@ async function getListingMarketPriceContext(sql: Sql, listingId: string) {
         )::int end as "pricePercentile",
         coalesce((
           select jsonb_agg(
-          jsonb_build_object('listingId', candidate.listing_id, 'sourceListingId', l.source_listing_id,
+          jsonb_build_object('thumbnailUrl', '/media/heroes/' || hero.object_key, 'listingId', candidate.listing_id, 'sourceListingId', l.source_listing_id,
             'make', candidate.make_source_label, 'model', candidate.model_source_label, 'yearModel', candidate.year_model,
             'availability', l.current_availability, 'askingPriceEur', candidate.asking_price_eur,
             'observedSoldPriceEur', candidate.observed_sold_price_eur, 'mileageKm', candidate.mileage_km,
@@ -528,6 +520,7 @@ async function getListingMarketPriceContext(sql: Sql, listingId: string) {
           ) examples
           join listing_snapshots candidate on candidate.id = examples.snapshot_id
           join listings l on l.id = examples.listing_id
+          left join listing_hero_images hero on hero.listing_id = examples.listing_id
         ), '[]') as "comparableListings"
       from comparable_prices
       where price > 0
@@ -829,73 +822,58 @@ export async function getAdminCrawlerDiagnostics(
   };
 }
 
-async function queryFacets(sql: Sql, filters: Partial<ListingFiltersQuery>) {
-  const [row] = await sql.unsafe<
-    {
-      makes: string[] | null;
-      models: string[] | null;
-      minYear: number | null;
-      maxYear: number | null;
-      sellerTypes: string[] | null;
-      fuelTypes: string[] | null;
-      transmissions: string[] | null;
-      bodyTypes: string[] | null;
-    }[]
-  >(
-    `
-      with latest_snapshots as (${latestSnapshotSql()}), combinations as (
-        select distinct make_source_label, model_source_label, year_model, seller_type_source_label,
-          body_type_source_label, fuel_type_source_label, transmission_source_label from latest_snapshots
-      ), facets as (
-        select *, ${categorySql("fuel_type_source_label", "fuel")} as fuel,
-          ${categorySql("transmission_source_label", "transmission")} as transmission from combinations
-      )
-      select
-        array_remove(array_agg(distinct make_source_label order by make_source_label), null) as makes,
-        array_remove(
-          array_agg(distinct model_source_label order by model_source_label)
-            filter (where $1::text is not null and make_source_label = $1),
-          null
-        ) as models,
-        min(year_model) filter (
-          where ($1::text is null or make_source_label = $1)
-            and ($2::text is null or model_source_label = $2)
-        )::int as "minYear",
-        max(year_model) filter (
-          where ($1::text is null or make_source_label = $1)
-            and ($2::text is null or model_source_label = $2)
-        )::int as "maxYear",
-        array_remove(array_agg(distinct seller_type_source_label order by seller_type_source_label), null) as "sellerTypes",
-        array_remove(
-          array_agg(distinct fuel order by fuel)
-            filter (
-              where ($1::text is null or make_source_label = $1)
-                and ($2::text is null or model_source_label = $2)
-            ),
-          null
-        ) as "fuelTypes",
-        array_remove(
-          array_agg(distinct transmission order by transmission)
-            filter (
-              where ($1::text is null or make_source_label = $1)
-                and ($2::text is null or model_source_label = $2)
-            ),
-          null
-        ) as transmissions,
-        array_remove(array_agg(distinct body_type_source_label order by body_type_source_label), null) as "bodyTypes"
-      from facets
-    `,
-    [filters.make ?? null, filters.model ?? null],
-  );
+// One scan for the whole picker. Keep only the grouped choices, never the listing rows.
+export async function loadFilterCatalog(sql: Sql) {
+  const rows = await sql.unsafe<{
+    make: string | null;
+    model: string | null;
+    minYear: number | null;
+    maxYear: number | null;
+    sellers: string[];
+    bodies: string[];
+    fuels: string[];
+    transmissions: string[];
+  }[]>(`
+    with choices as (
+      select make_source_label, model_source_label, seller_type_source_label,
+        body_type_source_label, fuel_type_source_label, transmission_source_label,
+        min(year_model) as first_year, max(year_model) as last_year
+      from (${latestSnapshotSql()}) latest
+      group by make_source_label, model_source_label, seller_type_source_label,
+        body_type_source_label, fuel_type_source_label, transmission_source_label
+    )
+    select make_source_label as make, model_source_label as model,
+      min(first_year) as "minYear", max(last_year) as "maxYear",
+      array_remove(array_agg(distinct seller_type_source_label), null) as sellers,
+      array_remove(array_agg(distinct body_type_source_label), null) as bodies,
+      array_remove(array_agg(distinct fuel_type_source_label), null) as fuels,
+      array_remove(array_agg(distinct transmission_source_label), null) as transmissions
+    from choices group by make_source_label, model_source_label order by 1, 2
+  `);
+  const unique = (values: string[]) => [...new Set(values)].sort();
+  for (const row of rows) {
+    row.fuels = row.fuels.map(label => normalizeVehicleCategory(label, "fuel")).filter(value => value !== null);
+    row.transmissions = row.transmissions.map(label => normalizeVehicleCategory(label, "transmission")).filter(value => value !== null);
+  }
+  const makes = [...new Set(rows.flatMap(row => row.make === null ? [] : [row.make]))];
+  const sellerTypes = unique(rows.flatMap(row => row.sellers));
+  const bodyTypes = unique(rows.flatMap(row => row.bodies));
 
-  return {
-    makes: row?.makes ?? [],
-    models: row?.models ?? [],
-    yearRange: { min: row?.minYear ?? null, max: row?.maxYear ?? null },
-    sellerTypes: row?.sellerTypes ?? [],
-    fuelTypes: row?.fuelTypes ?? [],
-    transmissions: row?.transmissions ?? [],
-    bodyTypes: row?.bodyTypes ?? [],
+  return ({ make, model }: Partial<ListingFiltersQuery>): FilterMetadata => {
+    const group = make ? rows.filter(row => row.make === make) : rows;
+    const matches = model ? group.filter(row => row.model === model) : group;
+    const yearRange = { min: null, max: null } as FilterMetadata["yearRange"];
+    for (const { minYear, maxYear } of matches) {
+      if (minYear !== null && (yearRange.min === null || minYear < yearRange.min)) yearRange.min = minYear;
+      if (maxYear !== null && (yearRange.max === null || maxYear > yearRange.max)) yearRange.max = maxYear;
+    }
+    return {
+      makes, sellerTypes, bodyTypes, yearRange,
+      models: make ? group.flatMap(row => row.model === null ? [] : [row.model]) : [],
+      fuelTypes: unique(matches.flatMap(row => row.fuels)),
+      transmissions: unique(matches.flatMap(row => row.transmissions)),
+      availability: ["all", "current", "sold"],
+    };
   };
 }
 
@@ -1006,6 +984,8 @@ async function getMarketOverTime(sql: Sql, filters: ListingFiltersQuery): Promis
       newListingCount: number;
       includesCurrentRun: boolean;
       includesSoldRun: boolean;
+      averageAskingPriceEur: number | null;
+      averageObservedSoldPriceEur: number | null;
       medianAskingPriceEur: number | string | null;
       medianObservedSoldPriceEur: number | string | null;
       sampleSize: number;
@@ -1123,6 +1103,8 @@ async function getMarketOverTime(sql: Sql, filters: ListingFiltersQuery): Promis
         )::int as "newListingCount",
         run_bucket.includes_current_run as "includesCurrentRun",
         run_bucket.includes_sold_run as "includesSoldRun",
+        (avg(snapshot.asking_price_eur) filter (where snapshot.asking_price_eur > 0))::float8 as "averageAskingPriceEur",
+        (avg(snapshot.observed_sold_price_eur) filter (where snapshot.observed_sold_price_eur > 0))::float8 as "averageObservedSoldPriceEur",
         (percentile_cont(0.5) within group (order by snapshot.asking_price_eur)
           filter (where snapshot.asking_price_eur > 0))::int as "medianAskingPriceEur",
         (percentile_cont(0.5) within group (order by snapshot.observed_sold_price_eur)

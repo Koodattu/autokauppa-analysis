@@ -43,6 +43,34 @@ beforeEach(() => {
 });
 
 describe("research history journey", () => {
+  it("opens the market with both series and preserves a missing week in the table and graph", async () => {
+    api.series.mockResolvedValueOnce({ appliedFilters: { availability: "all", interval: "week" },
+      marketOverTime: [point("2026-09-07", 10000), point("2026-09-14", null), point("2026-09-21", 11000)] });
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({}) }));
+    expect(container.querySelector<HTMLSelectElement>('[name="availability"]')!.value).toBe("all");
+    expect(container.querySelector(".trend-notes")?.textContent).toContain("Dashed lines");
+    expect(container.querySelectorAll(".period-links tbody tr")).toHaveLength(3);
+    expect(container.querySelector(".price-keys")?.textContent).toContain("+10%");
+    expect(container.textContent).toContain("Sale prices are unknown");
+  });
+
+  it("compares asking prices separately and suppresses a sparse sold comparison", async () => {
+    for (const askingMedian of [20000, 21000]) {
+      api.research.mockResolvedValueOnce({ ...research, summary: {
+        ...research.summary, askingMedian, askingCount: 6, soldMedian: askingMedian - 500, soldCount: 3,
+      } });
+    }
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({
+      availability: "all", comparing: "1", compareAvailability: "all", compareMake: "Toyota",
+    }) }));
+    const result = container.querySelector(".comparison-section")!.textContent;
+    expect(result).toContain("Asking median");
+    expect(result).toContain("5%) higher");
+    expect(result).not.toContain("Marked sold median");
+  });
+
   it("loads identical groups only once while rendering both sides", async () => {
     const params = { make: "Toyota", comparing: "1", compareMake: "Toyota", compareAvailability: "current" };
     const html = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve(params) }));

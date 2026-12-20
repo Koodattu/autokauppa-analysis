@@ -68,14 +68,15 @@ export async function getPriceResearch(sql: Sql, query: ListingSearchQuery) {
         ${fuel} as fuel, ${transmission} as transmission
       from snapshots s ${scope.whereSql}
     ), priced as (select listing_id, make_source_label, model_source_label, year_model,
-      mileage_km, body_type_source_label, price, fuel, transmission from cohort where price > 0),
+      research_availability, mileage_km, body_type_source_label, price, fuel, transmission from cohort where price > 0),
     band_width as (select greatest(1000, ceil(coalesce(percentile_cont(0.95) within group (order by price), 10000) / 10000) * 1000)::int as width from priced),
     bands as (select least(10, floor(price / width))::int as band, width, count(*)::int as count from priced cross join band_width group by band, width),
     evidence as (
-      select page.*, l.source_listing_id, s.seller_source_label, s.seller_type_source_label, s.source_updated_date
+      select page.*, l.source_listing_id, hero.object_key, s.seller_source_label, s.seller_type_source_label, s.source_updated_date
       from (select * from cohort order by ${order} limit 25 offset $${params.length + 1}) page
       join listings l on l.id = page.listing_id
       join listing_snapshots s on s.id = page.snapshot_id
+      left join listing_hero_images hero on hero.listing_id = page.listing_id
     ),
     point_sample as (select listing_id, year_model, mileage_km, price from priced
       where mileage_km between 0 and 2000000 order by md5(listing_id::text), listing_id limit 300)
@@ -98,6 +99,10 @@ export async function getPriceResearch(sql: Sql, query: ListingSearchQuery) {
       ${historical ? "(select max(finished_at)::text from selected_runs)" : "(select max(research_seen_at)::text from cohort)"} as "observedTo",
       (select first from history_extent) as "historyFrom", (select last from history_extent) as "historyTo",
       (select to_jsonb(summary) from (select ${stats},
+        (percentile_cont(0.5) within group(order by price) filter(where research_availability = 'active'))::int as "askingMedian",
+        (percentile_cont(0.5) within group(order by price) filter(where research_availability = 'sold'))::int as "soldMedian",
+        count(*) filter(where research_availability = 'active')::int as "askingCount",
+        count(*) filter(where research_availability = 'sold')::int as "soldCount",
         (percentile_cont(0.5) within group(order by mileage_km) filter(where mileage_km between 0 and 2000000))::int as "medianMileage",
         (percentile_cont(0.5) within group(order by year_model))::int as "medianYear" from priced) summary) as summary,
       (select jsonb_build_object('mileage', count(*) filter(where mileage_km between 0 and 2000000), 'year', count(year_model),
@@ -119,6 +124,7 @@ export async function getPriceResearch(sql: Sql, query: ListingSearchQuery) {
         group by make_source_label, model_source_label order by count desc, make, model limit 12
       ) models), '[]') as models,
       coalesce((select jsonb_agg(jsonb_build_object(
+        'thumbnailUrl', '/media/heroes/' || object_key,
         'listingId', listing_id, 'sourceListingId', source_listing_id, 'make', make_source_label, 'model', model_source_label,
         'yearModel', year_model, 'availability', research_availability, 'askingPriceEur', case when research_availability = 'active' then price end,
         'observedSoldPriceEur', case when research_availability = 'sold' then price end, 'mileageKm', mileage_km,

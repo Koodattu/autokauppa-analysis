@@ -1,7 +1,6 @@
 import Link from "next/link";
-import Image from "next/image";
+import { CarPhoto } from "../car-photo";
 import { redirect } from "next/navigation";
-import { isAllowedListingImageUrl } from "@/lib/listing-images";
 import { SaveCar, SaveSearch } from "../saved-workspace";
 import { RetryButton } from "../retry-button";
 import {
@@ -23,7 +22,6 @@ import {
 import { MarketFilterForm, type PageSearchParams } from "../market-filter-form";
 import { MarketCoverage } from "../market-coverage";
 import { SiteHeader } from "../site-header";
-import { selectedFilterLabels } from "@/lib/market-scope";
 import { ResultSort } from "../result-sort";
 import {
   resolveListingNavigation,
@@ -64,20 +62,13 @@ export default async function ListingsPage({ searchParams }: PageProps) {
           </p>
         </div>
         <Link className="button-link secondary-button" href={navigation.analyticsHref}>
-          Analyze this market
+          Price history
         </Link>
       </section>
 
+      <MarketFilterForm key={navigation.queryString} action="/listings" filters={filters} params={params} variant="listings" resultAnchor="listing-results" />
       <section className="listing-controls" aria-label="Search scope">
-        <p className="listing-scope">{selectedFilterLabels({ ...params, sort: undefined }, "listings").join(" · ")}</p>
-        <details className="listing-filter-editor" key={navigation.queryString}>
-          <summary>Filters</summary>
-          <MarketFilterForm action="/listings" filters={filters} params={params} variant="listings" resultAnchor="listing-results" />
-        </details>
-        <details className="listing-save">
-          <summary>Save or share</summary>
-          <SaveSearch href={navigation.pageHref(listings.pagination.page)} title="Car search" />
-        </details>
+        <SaveSearch href={navigation.pageHref(listings.pagination.page)} title={vehicle || "Car search"} />
         <MarketCoverage coverage={listings.coverage} title="Coverage" compact />
       </section>
 
@@ -116,10 +107,10 @@ export default async function ListingsPage({ searchParams }: PageProps) {
               </tr>
             </thead>
             <tbody>
-              {listings.items.map((listing) => (
+              {listings.items.map((listing, index) => (
                 <tr key={listing.listingId} id={`car-${listing.listingId}`} tabIndex={-1}>
                   <td>
-                    <ListingLink listing={listing} navigation={navigation} />
+                    <ListingLink eager={index === 0} listing={listing} navigation={navigation} />
                   </td>
                   <td><ListingPrice listing={listing} /></td>
                   <td>{formatKm(listing.mileageKm)}</td>
@@ -144,16 +135,18 @@ export default async function ListingsPage({ searchParams }: PageProps) {
 }
 
 function ListingLink({
+  eager,
   listing,
   navigation,
 }: {
+  eager: boolean;
   listing: ListingTableItem;
   navigation: ListingNavigation;
 }) {
   const title = [listing.make, listing.model].filter(Boolean).join(" ") || "Unknown listing";
   return (
     <Link className="listing-link" prefetch={false} href={navigation.detailHref(listing.listingId, true)}>
-      {listing.thumbnailUrl && isAllowedListingImageUrl(listing.thumbnailUrl) && <Image className="listing-thumbnail" src={listing.thumbnailUrl} alt="" width={100} height={68} unoptimized />}
+      <CarPhoto eager={eager} src={listing.thumbnailUrl} />
       <strong>{title}</strong>
       <span>
         {listing.yearModel ?? "Year unknown"}{listing.location ? ` · ${listing.location}` : ""}

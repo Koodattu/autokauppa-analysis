@@ -23,7 +23,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang={APP_LOCALE}>
+    <html lang={APP_LOCALE} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `try{const t=localStorage.getItem('nettiauto-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}` }} />
+      </head>
       <body>{children}<Suspense fallback={null}><ComparisonTray /></Suspense></body>
     </html>
   );

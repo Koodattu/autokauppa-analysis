@@ -1,27 +1,46 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f5f6f7;
-  --panel: #ffffff;
-  --foreground: #18201f;
-  --muted: #667085;
-  --soft: #eef1f2;
-  --line: #dfe3e5;
-  --accent: #0f766e;
-  --accent-strong: #0b5f59;
-  --accent-soft: #e8f5f3;
-  --warning: #a15c07;
-  --warning-soft: #fff5e7;
-  --danger: #b42318;
-  --danger-soft: #fff0ee;
-  --shadow-border:
-    0 0 0 1px rgb(0 0 0 / 6%),
-    0 1px 2px -1px rgb(0 0 0 / 6%),
-    0 2px 5px rgb(0 0 0 / 4%);
-  --shadow-border-hover:
-    0 0 0 1px rgb(0 0 0 / 9%),
-    0 1px 2px -1px rgb(0 0 0 / 8%),
-    0 4px 10px rgb(0 0 0 / 6%);
+  color-scheme: light dark;
+  --background: light-dark(#f3f6fa, #0d141e);
+  --panel: light-dark(#fff, #151f2d);
+  --foreground: light-dark(#15283c, #eaf1fa);
+  --muted: light-dark(#516579, #a5b7cd);
+  --soft: light-dark(#edf2f8, #202e40);
+  --line: light-dark(#dce4ee, #304055);
+  --accent: light-dark(#155bc3, #86baff);
+  --accent-strong: light-dark(#124eaa, #add0ff);
+  --accent-soft: light-dark(#e6efff, #203b5e);
+  --on-accent: light-dark(#fff, #0f233e);
+  --warning: light-dark(#9e5508, #ffc483);
+  --warning-soft: light-dark(#fff3e0, #3e3021);
+  --danger: light-dark(#b32922, #ff9990);
+  --danger-soft: light-dark(#fff0ee, #482524);
+  --shadow-border: 0 0 0 1px var(--line), 0 2px 3px #091c3510;
+  --shadow-border-hover: 0 0 0 1px var(--accent), 0 2px 5px #091c3518;
+  --public-text-label: var(--muted);
+  --public-text-secondary: var(--muted);
+  --public-text-tertiary: var(--muted);
+  --public-text-on-soft: var(--foreground);
+  --public-surface-subtle: var(--soft);
+  --public-border-control: light-dark(#bdcad9, #465b73);
+  --public-border-control-hover: var(--muted);
+  --public-border-tooltip: var(--line);
+  --public-chart-asking: var(--accent);
+  --public-chart-sold: light-dark(#be5017, #ffac6f);
+  --public-chart-count: var(--foreground);
+  --public-chart-history: var(--muted);
+  --public-chart-grid: var(--line);
+  --public-chart-axis: var(--muted);
+}
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+
+.choose-light, [data-theme="dark"] .choose-dark { display: none; }
+[data-theme="dark"] .choose-light { display: flex; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .choose-light { display: flex; }
+  :root:not([data-theme]) .choose-dark { display: none; }
 }
 
 @theme inline {
@@ -100,7 +119,7 @@ button,
   border: 1px solid var(--accent-strong);
   border-radius: 8px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   cursor: pointer;
   font: inherit;
   font-weight: 700;
@@ -125,8 +144,8 @@ button:active,
 button:disabled,
 .button-link.disabled {
   border-color: var(--line);
-  background: #e8ebed;
-  color: #8a929c;
+  background: var(--soft);
+  color: var(--muted);
   cursor: not-allowed;
   pointer-events: none;
 }
@@ -138,13 +157,13 @@ button:disabled:active,
 
 .secondary-button {
   border-color: transparent;
-  background: #fff;
+  background: var(--panel);
   box-shadow: var(--shadow-border);
   color: var(--foreground);
 }
 
 .secondary-button:hover {
-  background: #f8faf9;
+  background: var(--soft);
   box-shadow: var(--shadow-border-hover);
 }
 
@@ -152,9 +171,9 @@ input,
 select {
   width: 100%;
   min-height: 42px;
-  border: 1px solid #cfd5d8;
+  border: 1px solid var(--public-border-control);
   border-radius: 7px;
-  background: #fff;
+  background: var(--panel);
   color: var(--foreground);
   font: inherit;
   padding: 8px 10px;
@@ -172,8 +191,8 @@ select:focus {
 
 select:disabled {
   border-color: var(--line);
-  background: #f1f3f4;
-  color: #7b858d;
+  background: var(--soft);
+  color: var(--muted);
   cursor: not-allowed;
 }
 
@@ -193,7 +212,7 @@ label {
 
 label > span,
 label:not(:has(> span)) {
-  color: #53605f;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 750;
   letter-spacing: 0.02em;
@@ -256,7 +275,7 @@ label:not(:has(> span)) {
   align-items: center;
   gap: 4px;
   border-radius: 10px;
-  background: #e9ecec;
+  background: var(--soft);
   padding: 3px;
 }
 
@@ -265,7 +284,7 @@ label:not(:has(> span)) {
   min-height: 40px;
   align-items: center;
   border-radius: 7px;
-  color: #53605f;
+  color: var(--muted);
   font-size: 14px;
   font-weight: 700;
   padding: 0 14px;
@@ -277,7 +296,7 @@ label:not(:has(> span)) {
 }
 
 .site-nav a.active {
-  background: #fff;
+  background: var(--panel);
   box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
   color: var(--foreground);
 }
@@ -326,7 +345,6 @@ label:not(:has(> span)) {
   font-size: 14px;
 }
 
-.filter-surface,
 .comparison-section,
 .panel,
 .chart-panel,
@@ -338,10 +356,6 @@ label:not(:has(> span)) {
   box-shadow: var(--shadow-border);
 }
 
-.filter-surface {
-  margin-bottom: 18px;
-  overflow: hidden;
-}
 
 .comparison-section {
   display: grid;
@@ -422,70 +436,6 @@ label:not(:has(> span)) {
 
 .comparison-error {
   color: var(--danger);
-}
-
-.primary-filters {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(140px, 1fr)) auto;
-  gap: 12px;
-  align-items: end;
-  padding: 16px;
-}
-
-.primary-filters.with-sort {
-  grid-template-columns: repeat(5, minmax(125px, 1fr)) auto;
-}
-
-.advanced-filters {
-  border-top: 1px solid var(--line);
-}
-
-.advanced-filters summary {
-  display: flex;
-  min-height: 46px;
-  align-items: center;
-  gap: 8px;
-  color: #53605f;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 700;
-  list-style-position: inside;
-  padding: 0 16px;
-  user-select: none;
-}
-
-.filter-count {
-  display: inline-grid;
-  min-width: 22px;
-  height: 22px;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.advanced-filter-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(130px, 1fr));
-  gap: 12px;
-  border-top: 1px solid var(--line);
-  padding: 16px;
-}
-
-.advanced-actions {
-  display: flex;
-  min-height: 48px;
-  align-items: center;
-  justify-content: space-between;
-  border-top: 1px solid var(--line);
-  padding: 0 16px;
-}
-
-.filter-help {
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .text-link {
@@ -713,7 +663,7 @@ label:not(:has(> span)) {
   min-height: 280px;
   place-items: center;
   border-radius: 8px;
-  background: #f8f9f9;
+  background: var(--soft);
   color: var(--muted);
   padding: 24px;
   text-align: center;
@@ -722,7 +672,7 @@ label:not(:has(> span)) {
 .chart-tooltip {
   min-width: 190px;
   border-radius: 9px;
-  background: rgb(255 255 255 / 97%);
+  background: var(--panel);
   box-shadow: 0 8px 30px rgb(0 0 0 / 15%), 0 0 0 1px rgb(0 0 0 / 8%);
   padding: 10px 12px;
   font-size: 12px;
@@ -798,8 +748,8 @@ td {
 }
 
 th {
-  background: #f7f8f8;
-  color: #68737c;
+  background: var(--soft);
+  color: var(--muted);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -889,8 +839,8 @@ tbody tr:last-child td {
 }
 
 .status-neutral {
-  background: #eceff1;
-  color: #53605f;
+  background: var(--soft);
+  color: var(--muted);
 }
 
 .breadcrumb {
@@ -933,7 +883,7 @@ tbody tr:last-child td {
 .gallery-empty {
   min-width: 0;
   border-radius: 12px;
-  background: #e8ebec;
+  background: var(--soft);
   box-shadow: var(--shadow-border);
   padding: 8px;
 }
@@ -1609,7 +1559,7 @@ tbody tr:last-child td {
 .skeleton-header {
   position: relative;
   overflow: hidden;
-  background: #e8ebec;
+  background: var(--soft);
 }
 
 .skeleton-block::after,
@@ -1639,18 +1589,8 @@ tbody tr:last-child td {
 }
 
 @media (max-width: 1040px) {
-  .primary-filters,
-  .primary-filters.with-sort {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 
-  .primary-filters > button {
-    grid-column: 1 / -1;
-  }
 
-  .advanced-filter-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 
   .metrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1727,9 +1667,6 @@ tbody tr:last-child td {
     align-self: flex-start;
   }
 
-  .primary-filters,
-  .primary-filters.with-sort,
-  .advanced-filter-grid,
   .metrics,
   .analytics-metrics,
   .analytics-grid,
@@ -1742,9 +1679,6 @@ tbody tr:last-child td {
     grid-template-columns: 1fr;
   }
 
-  .primary-filters > button {
-    grid-column: auto;
-  }
 
   .comparison-form button {
     grid-column: auto;

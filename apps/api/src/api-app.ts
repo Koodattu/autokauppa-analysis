@@ -12,7 +12,7 @@ import {
   verifyAdminSessionCookieValue,
   getAnalyticsSnapshot,
   getAnalyticsTimeSeries,
-  getFilterMetadata,
+  loadFilterCatalog,
   getMarketOverview,
   getPublicListingDetail,
   getListingSummaries,
@@ -91,9 +91,9 @@ export function createApiApp({
 const filterMetadataCache = new ResponseCache({
   name: "filter-metadata",
   ttlMs: RESPONSE_CACHE_TTL_MS,
-  maxEntries: RESPONSE_CACHE_MAX_ENTRIES,
-  key: filterMetadataCacheKey,
-  loader: (query) => getFilterMetadata(sql, query),
+  maxEntries: 1,
+  key: () => "catalog",
+  loader: () => loadFilterCatalog(sql),
   logger,
   now,
 });
@@ -243,11 +243,11 @@ app.get("/filters", async (c) => {
     return c.json({ error: "invalid_query", issues: result.issues }, 400);
   }
 
-  const cached = await filterMetadataCache.get(result.query);
+  const cached = await filterMetadataCache.get(null);
   c.header("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
   c.header("X-Filter-Cache", cached.status);
   c.header("X-Filter-Cache-Age", String(Math.floor(cached.ageMs / 1000)));
-  return c.json(filterMetadataResponseSchema.parse(cached.value));
+  return c.json(filterMetadataResponseSchema.parse(cached.value(result.query)));
 });
 
 app.get("/analytics/trends", async (c) => {
@@ -584,13 +584,6 @@ function createRateLimitMiddleware(
       return c.json({ error: "rate_limited" }, 429);
     }
     await next();
-  });
-}
-
-function filterMetadataCacheKey(query: ListingFiltersQuery) {
-  return JSON.stringify({
-    make: query.make ?? null,
-    model: query.model ?? null,
   });
 }
 

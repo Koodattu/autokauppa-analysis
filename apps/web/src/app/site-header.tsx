@@ -1,53 +1,67 @@
 import Link from "next/link";
+import { Icon } from "./ui-icon";
+import { ThemeToggle } from "./theme-toggle";
 
 const destinations = [
-  { page: "overview", href: "/", label: "Overview" },
-  { page: "listings", href: "/listings", label: "Listings" },
-  { page: "analyze", href: "/analyze", label: "Price research" },
-  { page: "compare", href: "/compare", label: "Saved & compare" },
-  { page: "methodology", href: "/methodology", label: "Methodology" },
+  ["overview", "/", "Market", "market"],
+  ["analyze", "/analyze", "Research", "chart"],
+  ["listings", "/listings", "Listings", "cars"],
+  ["compare", "/compare", "Saved & compare", "bookmark"],
+  ["methodology", "/methodology", "Data guide", "info"],
 ] as const;
 
-export function SiteHeader({ active }: { active?: "overview" | "analyze" | "listings" | "compare" | "methodology" | "admin" }) {
-  function navLink(destination: typeof destinations[number]) {
-    return <Link key={destination.page} href={destination.href} data-page={destination.page}
-      className={active === destination.page ? "active" : undefined}
-      aria-current={active === destination.page ? "page" : undefined}>{destination.label}</Link>;
-  }
+export function SiteHeader({ active }: { active?: (typeof destinations)[number][0] | "admin" }) {
   return (
     <header className="site-header">
       <Link className="brand" href="/" aria-label="Nettiauto Analytics home">
         <span className="brand-mark" aria-hidden="true">
           <svg
-            viewBox="0 0 24 24"
-            width="22"
-            height="22"
+            viewBox="0 0 32 28"
+            width="32"
+            height="28"
             fill="none"
             stroke="currentColor"
-            strokeLinecap="round"
+            strokeWidth="2.6"
             strokeLinejoin="round"
-            strokeWidth="1.8"
+            strokeLinecap="round"
           >
-            <path d="M3 19h18M5 15v-4m7 4V8m7 7V4" />
+            <path d="M2 19h3l4-9 10-3 6 7 5 1v4h-3M11 19h10M10 14h8l5-10" />
+            <circle cx="8" cy="19" r="3" />
+            <circle cx="24" cy="19" r="3" />
           </svg>
         </span>
-        <span className="brand-name">Nettiauto Analytics</span>
+        <span className="brand-name">
+          Nettiauto <span>Analytics</span>
+        </span>
       </Link>
       <nav className="site-nav" aria-label="Main navigation">
-        {destinations.map(navLink)}
-        <button type="button" className="nav-more" popoverTarget="more-destinations">More</button>
-        <div id="more-destinations" className="nav-popover" popover="auto">
-          <Link href="/lookup">Find by listing ID</Link>
-          {destinations.filter(({ page }) => page !== "analyze" && page !== "listings").map(navLink)}
-        </div>
+        {destinations.map(([page, href, label, icon]) => (
+          <Link
+            key={page}
+            href={href}
+            prefetch={false}
+            data-page={page}
+            className={active === page ? "active" : undefined}
+            aria-current={active === page ? "page" : undefined}
+          >
+            <Icon name={icon} />
+            <span>{label}</span>
+          </Link>
+        ))}
       </nav>
-      {active === "admin" ? (
-        <Link className="admin-link active" href="/admin/crawler" aria-current="page">
-          Admin
-        </Link>
-      ) : (
-        <Link className="header-context" href="/lookup">Find by listing ID</Link>
-      )}
+      <div className="header-tools">
+        {active === "admin" ? (
+          <Link className="admin-link active" href="/admin/crawler" aria-current="page">
+            Admin
+          </Link>
+        ) : (
+          <Link className="lookup-link" href="/lookup" aria-label="Find by listing ID">
+            <Icon name="search" />
+            Listing ID
+          </Link>
+        )}
+        <ThemeToggle />
+      </div>
     </header>
   );
 }

@@ -2,66 +2,46 @@ import type { Metadata } from "next";
 import { SiteHeader } from "../site-header";
 
 export const metadata: Metadata = {
-  title: "Methodology",
-  description: "How Nettiauto Analytics collects and interprets observed vehicle listing data.",
+  title: "Data guide",
+  description: "How Nettiauto Analytics collects and interprets vehicle listing data.",
 };
 
 export default function MethodologyPage() {
   return (
     <main className="shell public-shell">
       <SiteHeader active="methodology" />
-      <section className="page-heading compact-heading">
-        <div className="heading-copy">
-          <span className="heading-context">Interpretation guide</span>
-          <h1>Methodology</h1>
-          <p className="heading-meta">What the figures measure, how observations become trends, and where the data has limits.</p>
-        </div>
-      </section>
-
+      <section className="page-heading compact-heading"><h1>Data guide</h1></section>
       <article className="panel methodology-content">
-        <MethodSection title="Observed listings, not transactions">
-          <p>Prices and availability are captured from Nettiauto listings. An observed-sold listing is a listing seen in the sold results; it does not confirm that a transaction completed or reveal the final sale price.</p>
-        </MethodSection>
-        <MethodSection title="Current snapshots">
-          <p>Snapshot summaries and filters use the latest stored version of each listing. Current and observed-sold counts reflect the latest availability we observed, subject to the freshness shown on the page.</p>
-        </MethodSection>
-        <MethodSection title="Trends over time">
-          <p>Trend buckets use only completed, internally consistent crawl runs. For each period, the latest complete observation set for each requested crawl kind is used. If current or sold listings were not observed in a period, the chart shows that kind as not observed rather than as zero.</p>
-        </MethodSection>
-        <MethodSection title="Prices and samples">
-          <p>Medians reduce the effect of extreme prices. Middle-50% ranges run from the 25th to the 75th percentile. Every chart reports or exposes its sample size; sparse groups should be treated as directional.</p>
-        </MethodSection>
-        <MethodSection title="Comparisons">
-          <p>Price research supports independent vehicle filters and observation windows for two groups. Model year describes the car; observation dates describe when we captured its price. A historical window uses the latest complete collection for each search within that window, rather than an average of every listing seen during the year.</p>
-          <p>Historical filters use snapshots recorded at or before each sighting. Period differences describe group medians, not depreciation of the same cars or the isolated effect of an equipment feature. The vehicle mix, condition, location and unrecorded equipment can differ. Fewer than five priced listings on either side suppresses the headline difference.</p>
-          <p>Listing-level comparisons exclude the selected car. They use the same make, model and availability, model years within one year, mileage within the larger of 25,000 km or 20%, and matching known fuel, transmission and body style. Unknown fuel, transmission or body style relaxes that criterion and is disclosed. A valid model year and mileage are required. Asking prices and observed-sold listing prices are compared separately.</p>
-        </MethodSection>
-        <MethodSection title="Overview and activity">
-          <p>The overview separates latest active listings from the observed-sold archive. Activity covers the seven days ending at the latest active observation. First observed means first captured by this dataset; an initial import can include older ads. Price reductions require a lower recorded asking price than an earlier observation.</p>
-          <p>Feature summaries show the priced sample and its median mileage and model year. The scatter plot shows up to 300 consistently sampled listings; aggregate summaries use the full matching sample. Saved cars, comparison selections and saved searches stay in this browser. Shared links contain filters or listing IDs and comparison choices; their latest results can change.</p>
-        </MethodSection>
-        <MethodSection title="Source detail and data quality">
-          <p>Core fields can come from search results. Detail-page enrichment is optional and separately identified. Source labels are retained where possible, and the admin data-quality view reports latest-field coverage, parser versions, and parse failures.</p>
-          <p>Recognized fuel and transmission labels are grouped consistently; unrecognized labels count as unknown. New detail enrichment creates a dated snapshot without rewriting earlier observations. Legacy snapshots may contain details enriched later, so older attribute history has that limitation.</p>
-        </MethodSection>
-        <MethodSection title="Known limitations">
-          <ul>
-            <li>A listing can change between observations or disappear before the next crawl.</li>
-            <li>Seller-entered values can be incomplete or inconsistent.</li>
-            <li>Observed-sold data can be sparse and must not be treated as registered sales data.</li>
-            <li>Counts describe captured listing sets, not guaranteed point-in-time market inventory.</li>
-          </ul>
-        </MethodSection>
+        <section>
+          <h2>What does marked sold mean?</h2>
+          <p>Nettiauto placed the listing in its sold results. The price shown there is an advertised price. We cannot confirm a sale or its final price. A listing that disappears is not counted as sold.</p>
+        </section>
+        <section>
+          <h2>How are prices calculated?</h2>
+          <p>The average is the sum of positive prices divided by their count. The median is the midpoint. The middle 50% spans the 25th to 75th percentiles.</p>
+          <p>Charts separate asking prices and prices shown on sold listings. Breakdowns use all priced listings in your selection. Fewer than five prices is a small sample.</p>
+        </section>
+        <section>
+          <h2>Why are there gaps?</h2>
+          <p>Each period uses the last complete collection for each search. Current and sold listings can be collected on different days. A dashed segment bridges periods with no usable prices. No missing value is estimated.</p>
+          <p>The percentage change compares the first and last available prices in the chart when each has at least five observations. A different mix of cars can move the average or median.</p>
+        </section>
+        <section>
+          <h2>Which dates matter?</h2>
+          <p>Model year describes the car. Observation dates select when we saw it. With no dates, summaries use each listing’s latest details. A historical summary uses the last complete collections in the window and the listing details recorded by then.</p>
+          <p>Seven-day activity ends at the latest current observation. First seen can include older listings. Price cuts compare recorded asking prices. Changes between visits may be missed.</p>
+        </section>
+        <section>
+          <h2>Which cars are comparable?</h2>
+          <p>We exclude the selected car and match make, model and availability. Model years must be within one year. Mileage must be within 25,000 km or 20%, whichever is larger.</p>
+          <p>Known fuel, transmission and body style must match. A missing value can widen the group. Condition, location and equipment can still affect prices.</p>
+        </section>
+        <section>
+          <h2>What can be missing?</h2>
+          <p>Listings can be missed or have incomplete seller details. Older observations may include details collected later. Price versus mileage shows a sample of up to 300 listings. Summaries use the full matching group.</p>
+          <p>Saved cars and searches stay in this browser. Shared links retain your selection as the market changes.</p>
+        </section>
       </article>
     </main>
-  );
-}
-
-function MethodSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section>
-      <h2>{title}</h2>
-      {children}
-    </section>
   );
 }

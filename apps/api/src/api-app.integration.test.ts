@@ -79,6 +79,9 @@ describeDatabase("ApiApp PostgreSQL scenarios", () => {
     expect(await ready.json()).toEqual({ service: "api", status: "ready" });
     expect(filters.status).toBe(200);
     expect(filters.headers.get("X-Filter-Cache")).toBe("miss");
+    const honda = await app.fetch(new Request("http://api.test/filters?make=Honda"));
+    expect(honda.headers.get("X-Filter-Cache")).toBe("hit");
+    expect(await honda.json()).toMatchObject({ models: [], yearRange: { min: null, max: null } });
     expect(await filters.json()).toMatchObject({
       makes: [],
       models: [],

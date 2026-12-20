@@ -12,6 +12,7 @@ import {
   packDetailBatch,
   getAdminCrawlerDiagnostics,
   getAnalyticsTimeSeries,
+  loadFilterCatalog,
   getPriceResearch,
   getDatasetOverview,
   searchListings,
@@ -107,6 +108,27 @@ describeDatabase("PostgreSQL product integration", () => {
     expect(beyond.pagination.totalItems).toBe(2);
   });
 
+  it("keeps makes and models separate in a shared catalog and calculates the mean from positive prices", async () => {
+    const queryId = await insertSourceQuery("current", "catalog");
+    const run = await insertRun(queryId, "current", "2026-08-03T10:00:00Z");
+    for (const [i, price] of [10000, 10000, 16000, 0].entries()) {
+      const id = await insertObservation(run, queryId, "current", "catalog-" + i, "active", "2026-08-03T09:00:00Z", price);
+      if (i < 2) await sql`update listing_snapshots set make_source_label = 'Honda',
+        model_source_label = ${i === 0 ? "Civic" : "Jazz"}, year_model = ${2015 + i} where listing_id = ${id}`;
+    }
+    const catalog = await loadFilterCatalog(sql);
+    expect(catalog({})).toMatchObject({ makes: ["Honda", "Toyota"], models: [] });
+    expect(catalog({ make: "Honda" })).toMatchObject({ models: ["Civic", "Jazz"], yearRange: { min: 2015, max: 2016 } });
+    expect(catalog({ make: "Honda", model: "Civic" }).yearRange).toEqual({ min: 2015, max: 2015 });
+    expect(catalog({ make: "Toyota" }).models).toEqual(["Corolla"]);
+    expect(catalog({ make: "Toyota", model: "Civic" }).yearRange).toEqual({ min: null, max: null });
+    const result = await getAnalyticsTimeSeries(sql, listingFiltersQuerySchema.parse({
+      from: "2026-08-01", to: "2026-08-10", availability: "all",
+    }));
+    expect(result.marketOverTime[0]).toMatchObject({ askingPriceSampleSize: 3, averageAskingPriceEur: 12000,
+      medianAskingPriceEur: 10000, averageObservedSoldPriceEur: null });
+  });
+
   it("distinguishes an unobserved sold period from an observed zero", async () => {
     const currentQueryId = await insertSourceQuery("current", "current-test");
     const soldQueryId = await insertSourceQuery("sold", "sold-test");
@@ -135,6 +157,8 @@ describeDatabase("PostgreSQL product integration", () => {
       activeCount: 1,
       soldCount: 1,
       medianAskingPriceEur: 20_000,
+      averageAskingPriceEur: 20_000,
+      averageObservedSoldPriceEur: 18_000,
     });
     expect(result.marketOverTime[1]).toMatchObject({
       includesCurrentRun: true,
@@ -142,6 +166,7 @@ describeDatabase("PostgreSQL product integration", () => {
       activeCount: 1,
       soldCount: null,
       medianAskingPriceEur: 25_000,
+      averageObservedSoldPriceEur: null,
     });
   });
 

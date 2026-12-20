@@ -1,4 +1,5 @@
 "use client";
+import { CarPhoto } from "../car-photo";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { PublicListingDetailResponse } from "@/lib/api";
@@ -56,7 +57,7 @@ export function VehicleComparison({ cars }: { cars: PublicListingDetailResponse[
         ? "Prices shown in ads. Actual sale prices are unknown."
         : "Asking prices"}</caption>
       <colgroup><col className="comparison-label-column" />{cars.map((car) => <col key={car.listing.listingId} />)}</colgroup>
-      <thead><tr><th scope="col">Detail</th>{cars.map((car) => <th scope="col" key={car.listing.listingId}><Link className="comparison-car-title" href={`/listings/${car.listing.listingId}?returnTo=${encodeURIComponent(`${href}#car-comparison`)}`}>{car.listing.make} {car.listing.model} {car.listing.yearModel}</Link>{car.listing.listingId === reference && <small className="comparison-reference">Reference</small>}
+      <thead><tr><th scope="col">Detail</th>{cars.map((car) => <th scope="col" key={car.listing.listingId}><Link className="comparison-car-title" href={`/listings/${car.listing.listingId}?returnTo=${encodeURIComponent(`${href}#car-comparison`)}`}><CarPhoto eager src={car.imageMetadata?.[0]?.imageUrl} />{car.listing.make} {car.listing.model} {car.listing.yearModel}</Link>{car.listing.listingId === reference && <small className="comparison-reference">Reference</small>}
         <Link className="comparison-remove" aria-label={`Remove ${car.listing.make} ${car.listing.model} ${car.listing.yearModel} from this comparison`}
           href={`${compareHref(ids.filter((id) => id !== car.listing.listingId), { reference, differences })}${cars.length > 1 ? "#car-comparison" : ""}`}>Remove</Link>
       </th>)}</tr></thead>
@@ -64,7 +65,7 @@ export function VehicleComparison({ cars }: { cars: PublicListingDetailResponse[
       {visibleRows.length === 0 && <tr><td colSpan={cars.length + 1}><p>No recorded differences in these fields. Missing details may still differ.</p><button className="secondary-button" onClick={() => updateView({ differences: false })}>Show all details</button></td></tr>}
     </tbody></table></div>
     <EquipmentComparison cars={cars} differences={differences} showAll={() => updateView({ differences: false })} />
-    <p className="muted">Each car’s market comparison uses its own peer group. Removing a car from this view keeps your saved cars and selection.</p>
+    <p className="muted">Each car has its own comparable listings. Removing a car keeps it saved.</p>
   </section>;
 }
 

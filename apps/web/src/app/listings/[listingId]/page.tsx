@@ -1,3 +1,4 @@
+import { CarPhoto } from "../../car-photo";
 import Link from "next/link";
 import { Fragment } from "react";
 import { notFound } from "next/navigation";
@@ -97,7 +98,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
 
       <nav className="detail-sections" aria-label="Listing sections">
         <a href="#history">Price history</a>
-        <a href="#peers">Comparable cars ({formatNumber(data.marketContext.sampleSize)})</a>
+        <a href="#peers">Similar cars ({formatNumber(data.marketContext.sampleSize)})</a>
         {detailGroups.length > 0 && <a href="#specs">Vehicle details</a>}
       </nav>
       <div className="listing-hero">
@@ -210,8 +211,8 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
       <section className="panel source-panel">
         <div className="panel-heading">
           <div>
-            <h2>Source and interpretation</h2>
-            <p>Values were observed from the source listing and may change after the last observation.</p>
+            <h2>Listing source</h2>
+
           </div>
         </div>
         <dl className="details compact-details">
@@ -231,16 +232,16 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
 
 function MarketContext({ context, returnTo }: { context: PublicListingDetailResponse["marketContext"]; returnTo: string }) {
   const priceBasis = context.priceBasis === "asking"
-    ? "asking-price"
+    ? "asking price"
     : context.priceBasis === "observed_sold"
-      ? "observed-sold listing-price"
+      ? "price on sold listings"
       : "price";
   return (
     <section id="peers" className="panel market-context-panel" aria-labelledby="market-context-title">
       <div className="panel-heading">
         <div>
-          <h2 id="market-context-title">Comparable cars and evidence</h2>
-          <p>{context.cohortDescription}. Comparisons are unadjusted for other equipment and condition differences.</p>
+          <h2 id="market-context-title">Comparable cars</h2>
+          <p>{context.cohortDescription}. Equipment and condition can vary.</p>
         </div>
         <span>{formatNumber(context.sampleSize)} comparable prices</span>
       </div>
@@ -255,8 +256,8 @@ function MarketContext({ context, returnTo }: { context: PublicListingDetailResp
         <p className="market-context-caveat">Too few prices to rank this car. Check the individual listings.</p>
       ) : null}
       {context.limitations?.map((limitation) => <p className="muted" key={limitation}>{limitation}</p>)}
-      <p className="muted">Observed duration runs from first to last capture, not from publication to sale. The target listing is excluded from its own benchmark.</p>
-      <div className="comparable-grid">{context.comparableListings?.map((car) => <article className="listing-card" key={car.listingId}><Link href={`/listings/${car.listingId}?${new URLSearchParams({ returnTo })}`}><strong>{car.make} {car.model} {car.yearModel}</strong></Link><p>{formatCurrency(car.askingPriceEur ?? car.observedSoldPriceEur)} · {formatKm(car.mileageKm)}</p><p>{[car.fuelType, car.transmission, car.bodyType].filter(Boolean).join(" · ")}</p><p>Observed {formatDate(car.lastSeenAt)}</p><SaveCar id={car.listingId} title={`${car.make} ${car.model} ${car.yearModel}`} /></article>)}</div>
+      <p className="muted">Days count from first to last observation. This car is excluded from the comparison.</p>
+      <div className="comparable-grid">{context.comparableListings?.map((car) => <article className="listing-card" key={car.listingId}><Link href={`/listings/${car.listingId}?${new URLSearchParams({ returnTo })}`}><CarPhoto src={car.thumbnailUrl} /><strong>{car.make} {car.model} {car.yearModel}</strong></Link><p>{formatCurrency(car.askingPriceEur ?? car.observedSoldPriceEur)} · {formatKm(car.mileageKm)}</p><p>{[car.fuelType, car.transmission, car.bodyType].filter(Boolean).join(" · ")}</p><p>Observed {formatDate(car.lastSeenAt)}</p><SaveCar id={car.listingId} title={`${car.make} ${car.model} ${car.yearModel}`} /></article>)}</div>
       {!context.sampleSize && <p>No other priced listings meet these comparison criteria.</p>}
       {context.comparisonHref && <Link className="button-link secondary-button" href={context.comparisonHref}>Adjust the comparison group</Link>}
     </section>

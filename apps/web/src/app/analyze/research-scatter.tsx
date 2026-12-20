@@ -6,7 +6,8 @@ import { formatCompactNumber, formatCurrency, formatKm } from "@/lib/format";
 import { researchListingHref } from "@/lib/research-navigation";
 import type { WebSearchParams } from "@/lib/url-filter-navigation";
 
-export function PriceMileagePlot({ data, params = {} }: { data: ResearchResponse; params?: WebSearchParams }) {
+export function PriceMileagePlot({ data, params = {} }: { data: Pick<ResearchResponse, "points" | "summary">; params?: WebSearchParams }) {
+  const [expanded, setExpanded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = data.points.find((point) => point.listingId === selectedId);
   const points = [...data.points].sort((a, b) => a.mileage - b.mileage || a.price - b.price);
@@ -44,7 +45,7 @@ export function PriceMileagePlot({ data, params = {} }: { data: ResearchResponse
     if (closest) setSelectedId(closest.listingId);
   }
 
-  return <><p>A consistent sample of {points.length} listings with mileage, from {data.summary.count} priced listings. Tap a point or use the arrow keys to inspect a listing.</p>
+  return <><p>{points.length} of {data.summary.count} priced listings · Tap a point or use arrow keys.</p>
     <div className="scatter-frame"><svg className="research-scatter" role="radiogroup" aria-label="Price versus mileage, ordered by mileage" onClick={selectNearest}>
       {[0, 0.25, 0.5, 0.75, 1].map((fraction) => <g key={fraction} aria-hidden="true">
         <line x1="0" x2="100%" y1={`${100 - fraction * 100}%`} y2={`${100 - fraction * 100}%`} stroke="var(--public-chart-grid)" />
@@ -63,6 +64,6 @@ export function PriceMileagePlot({ data, params = {} }: { data: ResearchResponse
       })}
     </svg></div>
     {selected && <p className="research-note" role="status">Recorded in this view: <strong>{formatCurrency(selected.price)}</strong> · {formatKm(selected.mileage)} · model year {selected.year ?? "unknown"}. <Link href={researchListingHref(selected.listingId, params)} target="_blank">Open latest listing details ↗</Link></p>}
-    <details className="chart-data"><summary>Exact sampled points</summary><div className="chart-table-wrap"><table className="chart-table"><thead><tr><th scope="col">Model year</th><th scope="col">Mileage</th><th scope="col">Price</th><th scope="col">Inspect</th></tr></thead><tbody>{data.points.map((point) => <tr key={point.listingId}><td>{point.year ?? "Unknown"}</td><td>{formatKm(point.mileage)}</td><td>{formatCurrency(point.price)}</td><td><button className="secondary-button" aria-pressed={selectedId === point.listingId} onClick={() => setSelectedId(point.listingId)}>Select point</button></td></tr>)}</tbody></table></div></details>
+    <details className="chart-data" onToggle={e => setExpanded(e.currentTarget.open)}><summary>Exact sampled points</summary>{expanded && <div className="chart-table-wrap"><table className="chart-table"><thead><tr><th scope="col">Model year</th><th scope="col">Mileage</th><th scope="col">Price</th><th scope="col">Inspect</th></tr></thead><tbody>{data.points.map((point) => <tr key={point.listingId}><td>{point.year ?? "Unknown"}</td><td>{formatKm(point.mileage)}</td><td>{formatCurrency(point.price)}</td><td><button className="secondary-button" aria-pressed={selectedId === point.listingId} onClick={() => setSelectedId(point.listingId)}>Select point</button></td></tr>)}</tbody></table></div>}</details>
   </>;
 }

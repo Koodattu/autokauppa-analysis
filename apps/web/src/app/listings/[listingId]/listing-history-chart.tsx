@@ -77,7 +77,7 @@ export function ListingHistoryChart({ history }: { history: HistoryRow[] }) {
             name="Asking price"
             stroke="var(--public-chart-asking)"
             strokeWidth={2.5}
-            dot={{ r: 3, fill: "white", stroke: "var(--public-chart-asking)", strokeWidth: 2 }}
+            dot={{ r: 3, fill: "var(--panel)", stroke: "var(--public-chart-asking)", strokeWidth: 2 }}
             connectNulls={false}
             isAnimationActive={false}
           />}
