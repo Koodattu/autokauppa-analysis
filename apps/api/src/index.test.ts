@@ -41,6 +41,8 @@ it("boots and remains idle without analytics queries while health checks still w
 it("holds production readiness for a stalled warm-up but keeps health and the database check independent", async () => {
   vi.useFakeTimers();
   vi.stubEnv("APP_ENV", "production");
+  vi.stubEnv("CRAWLER_ENABLED", "false");
+  vi.stubEnv("CRAWLER_PAUSED", "false");
   vi.stubEnv("DATABASE_URL", "postgres://unused/test");
   vi.stubEnv("ADMIN_PASSWORD", "production-fixture-only-password");
   vi.stubEnv("SESSION_SECRET", "production-fixture-only-session-secret");
