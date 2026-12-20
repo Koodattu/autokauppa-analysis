@@ -36,7 +36,7 @@ export interface ListingNavigation {
   readonly filterMetadataQueryString: string;
   readonly analyticsHref: string;
   pageHref(page: number): string;
-  detailHref(listingId: string): string;
+  detailHref(listingId: string, returnToRow?: boolean): string;
 }
 
 const comparisonKeys = [
@@ -85,15 +85,16 @@ export function resolveListingNavigation(params: WebSearchParams): ListingNaviga
   return {
     queryString,
     filterMetadataQueryString: analysisQueryUrlFilter
-      .formatForFilterMetadata(analysis)
+      .formatForFilterMetadata({ ...analysis, model: undefined })
       .toString(),
     analyticsHref: routeWithQuery("/analyze", analysisQueryString),
     pageHref(page) {
       const next = listingSearchUrlFilter.withPage(parsed.query, page);
       return routeWithQuery("/listings", formatPageFilters(next).toString());
     },
-    detailHref(listingId) {
-      const returnTo = routeWithQuery("/listings", pageQueryString) + "#listing-results";
+    detailHref(listingId, returnToRow) {
+      const anchor = returnToRow ? `#car-${listingId}` : "#listing-results";
+      const returnTo = routeWithQuery("/listings", pageQueryString) + anchor;
       return `/listings/${encodeURIComponent(listingId)}?returnTo=${encodeURIComponent(returnTo)}`;
     },
   };
@@ -111,7 +112,7 @@ export function safeListingsReturnHref(value: string | string[] | undefined) {
     const allowedHash = url.pathname === "/" ? url.hash === "#saved-workspace" && !url.search : url.pathname === "/analyze"
       ? ["", "#research-evidence", "#comparison-evidence"].includes(url.hash)
       : url.pathname === "/compare" ? ["", "#car-comparison", "#saved-workspace"].includes(url.hash)
-        : ["", "#listing-results"].includes(url.hash);
+        : ["", "#listing-results"].includes(url.hash) || /^#car-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(url.hash);
     if (url.origin !== base || url.pathname !== rawPath || !allowedHash) {
       return "/listings";
     }

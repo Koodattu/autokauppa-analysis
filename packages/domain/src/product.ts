@@ -168,64 +168,87 @@ export async function searchListings(
   query: ListingSearchQuery,
   options: { coverage?: CoverageMetadata } = {},
 ): Promise<ListingSearchResponse> {
-  const { whereSql, params } = buildFilterWhere(query, {
-    availabilityExpression: "l.current_availability",
-  });
-  const orderBy = sortToOrderBy(query.sort);
-  const reductionJoin = `left join lateral (
-        select previous - asking_price_eur as amount from (
-          select asking_price_eur, observed_at,
-            lag(asking_price_eur) over(order by observed_at, created_at, id) as previous
-          from listing_snapshots where listing_id = l.id and availability = 'active' and asking_price_eur > 0
-        ) prices where previous > asking_price_eur order by observed_at desc limit 1
-      ) reductions on true`;
-  const offset = (query.page - 1) * query.pageSize;
-  const rows = await sql.unsafe<ListingTableItem[]>(
+  const recent = query.activity === "priceReduced";
+  const rankDrops = recent || query.sort === "priceReductionDesc";
+  const filters = recent ? { ...query, activity: undefined } : query;
+  const { whereSql, params } = buildFilterWhere(filters, { availabilityExpression: "l.current_availability" });
+  const sort = listingSort(query.sort);
+  const needsSnapshot = hasSnapshotFilters(filters) || !["firstSeenDesc", "lastSeenDesc", "priceReductionDesc"].includes(query.sort);
+  const probeListing = !rankDrops || Boolean(query.make && query.model);
+  // A page needs at most pageSize history probes. Ranking or filtering reductions
+  // needs the entire set, so compute the latest drop and recent membership together.
+  const drops = `
+    select distinct on (listing_id) listing_id, previous - asking_price_eur as amount
+      ${recent ? `, bool_or(observed_at between anchor.at - interval '7 days' and anchor.at)
+        over (partition by listing_id) as recent` : ""}
+    from (
+      select listing_id, asking_price_eur, observed_at, created_at, id,
+        lead(asking_price_eur) over (partition by listing_id order by observed_at desc, created_at desc, id desc) as previous
+      from listing_snapshots
+      where availability = 'active' and asking_price_eur > 0
+        ${probeListing ? "and listing_id = l.id" : ""}
+    ) prices
+    ${recent ? "cross join (select max(last_seen_at) as at from listings where current_availability = 'active') anchor" : ""}
+    where previous > asking_price_eur
+    order by listing_id, observed_at desc, created_at desc, id desc`;
+  const order = (prefix: string) => `${prefix}sort_value ${sort.direction} nulls last, ${query.sort === "sourceUpdatedDesc" ? `${prefix}last_seen_at desc nulls last, ` : ""}${prefix}id`;
+  const [result] = await sql.unsafe<{
+    items: ListingTableItem[] | null; totalItems: number; includesCurrent: boolean; includesSold: boolean;
+  }[]>(
     `
-      with selected as materialized (
-        select l.id, row_number() over (order by ${orderBy}) as position
-        from listings l join listing_snapshots s on s.id = l.latest_snapshot_id
-        ${query.sort === "priceReductionDesc" ? reductionJoin : ""}
-        ${whereSql}
-        order by ${orderBy}
+      with matches as ${needsSnapshot || rankDrops ? "" : "not"} materialized (
+        select l.id, l.current_availability, ${sort.value} as sort_value
+          ${query.sort === "sourceUpdatedDesc" ? ", l.last_seen_at" : ""}
+          ${rankDrops ? ", reductions.amount" : ""}
+        from listings l
+        ${needsSnapshot ? "join listing_snapshots s on s.id = l.latest_snapshot_id" : ""}
+        ${rankDrops ? `${recent ? "join" : "left join"} ${probeListing ? "lateral" : ""} (${drops}) reductions
+          on reductions.listing_id = l.id ${recent ? "and reductions.recent" : ""}` : ""}
+        ${appendWhereCondition(whereSql, "l.latest_snapshot_id is not null")}
+      ), selected as materialized (
+        select * from matches order by ${order("")}
         limit $${params.length + 1} offset $${params.length + 2}
+      ), page as (
+        select
+          l.id as "listingId",
+          l.source_listing_id as "sourceListingId",
+          s.make_source_label as "make",
+          s.model_source_label as "model",
+          s.year_model as "yearModel",
+          l.current_availability as availability,
+          s.asking_price_eur as "askingPriceEur",
+          s.observed_sold_price_eur as "observedSoldPriceEur",
+          s.mileage_km as "mileageKm",
+          s.seller_source_label as "seller",
+          s.seller_type_source_label as "sellerType",
+          s.source_updated_date::text as "sourceUpdatedDate",
+          ${categorySql("s.fuel_type_source_label", "fuel")} as "fuelType",
+          ${categorySql("s.transmission_source_label", "transmission")} as transmission,
+          s.body_type_source_label as "bodyType",
+          l.first_seen_at::text as "firstSeenAt",
+          case when hero.object_key is not null then '/media/heroes/' || hero.object_key end as "thumbnailUrl",
+          detail.normalized_data->>'sourceLocationLabel' as location,
+          ${rankDrops ? "selected" : "reductions"}.amount as "priceReductionEur",
+          l.last_seen_at::text as "lastSeenAt"
+        from selected
+        join listings l on l.id = selected.id
+        join listing_snapshots s on s.id = l.latest_snapshot_id
+        left join listing_hero_images hero on hero.listing_id = l.id
+        left join listing_details detail on detail.listing_id = l.id
+        ${rankDrops ? "" : `left join lateral (${drops}) reductions on true`}
+        order by ${order("selected.")}
       )
-      select
-        l.id as "listingId",
-        l.source_listing_id as "sourceListingId",
-        s.make_source_label as "make",
-        s.model_source_label as "model",
-        s.year_model as "yearModel",
-        l.current_availability as availability,
-        s.asking_price_eur as "askingPriceEur",
-        s.observed_sold_price_eur as "observedSoldPriceEur",
-        s.mileage_km as "mileageKm",
-        s.seller_source_label as "seller",
-        s.seller_type_source_label as "sellerType",
-        s.source_updated_date::text as "sourceUpdatedDate",
-        ${categorySql("s.fuel_type_source_label", "fuel")} as "fuelType",
-        ${categorySql("s.transmission_source_label", "transmission")} as transmission,
-        s.body_type_source_label as "bodyType",
-        l.first_seen_at::text as "firstSeenAt",
-        case when hero.object_key is not null then '/media/heroes/' || hero.object_key end as "thumbnailUrl",
-        detail.normalized_data->>'sourceLocationLabel' as location,
-        reductions.amount as "priceReductionEur",
-        l.last_seen_at::text as "lastSeenAt"
-      from selected
-      join listings l on l.id = selected.id
-      join listing_snapshots s on s.id = l.latest_snapshot_id
-      left join listing_hero_images hero on hero.listing_id = l.id
-      left join listing_details detail on detail.listing_id = l.id
-      ${reductionJoin}
-      order by selected.position
+      select (select json_agg(page) from page) as items, count(*)::int as "totalItems",
+        coalesce(bool_or(current_availability = 'active'), false) as "includesCurrent",
+        coalesce(bool_or(current_availability = 'sold'), false) as "includesSold"
+      from matches
     `,
-    [...params, query.pageSize, offset],
+    [...params, query.pageSize, (query.page - 1) * query.pageSize],
   );
-  const matchSummary = await countListingMatches(sql, query);
-  const totalItems = matchSummary.totalItems;
+  const { items, totalItems, includesCurrent, includesSold } = result!;
 
   return {
-    items: rows,
+    items: items ?? [],
     pagination: {
       page: query.page,
       pageSize: query.pageSize,
@@ -237,55 +260,10 @@ export async function searchListings(
       options.coverage ??
       (await getSearchCoverage(sql, query, {
         sampleSize: totalItems,
-        includesCurrent: matchSummary.includesCurrent ?? false,
-        includesSold: matchSummary.includesSold ?? false,
+        includesCurrent,
+        includesSold,
       })),
   };
-}
-
-async function countListingMatches(
-  sql: Sql,
-  query: ListingSearchQuery,
-) {
-  if (!hasSnapshotFilters(query)) {
-    const availabilityWhere =
-      query.availability === "current"
-        ? "and current_availability = 'active'"
-        : query.availability === "sold"
-          ? "and current_availability = 'sold'"
-          : "and current_availability in ('active', 'sold')";
-    const [row] = await sql.unsafe<
-      { totalItems: number; includesCurrent: boolean | null; includesSold: boolean | null }[]
-    >(`
-      select
-        count(*)::int as "totalItems",
-        bool_or(current_availability = 'active') as "includesCurrent",
-        bool_or(current_availability = 'sold') as "includesSold"
-      from listings
-      where latest_snapshot_id is not null
-        ${availabilityWhere}
-    `);
-
-    return row ?? { totalItems: 0, includesCurrent: false, includesSold: false };
-  }
-
-  const { whereSql, params } = buildFilterWhere(query);
-  const [row] = await sql.unsafe<
-    { totalItems: number; includesCurrent: boolean | null; includesSold: boolean | null }[]
-  >(
-    `
-      with latest_snapshots as (${latestSnapshotSql()})
-      select
-        count(*)::int as "totalItems",
-        bool_or(s.current_availability = 'active') as "includesCurrent",
-        bool_or(s.current_availability = 'sold') as "includesSold"
-      from latest_snapshots s
-      ${whereSql}
-    `,
-    params,
-  );
-
-  return row ?? { totalItems: 0, includesCurrent: false, includesSold: false };
 }
 
 export async function getPublicListingDetail(
@@ -865,9 +843,12 @@ async function queryFacets(sql: Sql, filters: Partial<ListingFiltersQuery>) {
     }[]
   >(
     `
-      with latest_snapshots as (${latestSnapshotSql()}), facets as (
+      with latest_snapshots as (${latestSnapshotSql()}), combinations as (
+        select distinct make_source_label, model_source_label, year_model, seller_type_source_label,
+          body_type_source_label, fuel_type_source_label, transmission_source_label from latest_snapshots
+      ), facets as (
         select *, ${categorySql("fuel_type_source_label", "fuel")} as fuel,
-          ${categorySql("transmission_source_label", "transmission")} as transmission from latest_snapshots
+          ${categorySql("transmission_source_label", "transmission")} as transmission from combinations
       )
       select
         array_remove(array_agg(distinct make_source_label order by make_source_label), null) as makes,
@@ -1451,7 +1432,7 @@ async function getCoverageState(
   const rows = await sql<{ crawlKind: "current" | "sold"; status: string; finishedAt: string }[]>`
     select distinct on (crawl_kind)
       crawl_kind as "crawlKind",
-      status,
+      case when is_complete then status else 'partial' end as status,
       coalesce(finished_at, updated_at, created_at)::text as "finishedAt"
     from crawl_runs
     where status in ('completed', 'partial')
@@ -1755,28 +1736,19 @@ function intervalToSqlInterval(interval: ListingFiltersQuery["interval"]) {
   }
 }
 
-function sortToOrderBy(sort: string) {
-  switch (sort) {
-    case "firstSeenDesc":
-      return "l.first_seen_at desc, l.id asc";
-    case "priceReductionDesc":
-      return "reductions.amount desc nulls last, l.id asc";
-    case "priceAsc":
-      return `${validListingPriceSql("s")} asc nulls last, l.id asc`;
-    case "priceDesc":
-      return `${validListingPriceSql("s")} desc nulls last, l.id asc`;
-    case "mileageAsc":
-      return "s.mileage_km asc nulls last, l.id asc";
-    case "mileageDesc":
-      return "s.mileage_km desc nulls last, l.id asc";
-    case "yearDesc":
-      return "s.year_model desc nulls last, l.id asc";
-    case "sourceUpdatedDesc":
-      return "s.source_updated_date desc nulls last, l.last_seen_at desc nulls last, l.id asc";
-    case "lastSeenDesc":
-    default:
-      return "l.last_seen_at desc nulls last, l.id asc";
-  }
+function listingSort(sort: ListingSearchQuery["sort"]) {
+  const values = {
+    firstSeenDesc: "l.first_seen_at",
+    lastSeenDesc: "l.last_seen_at",
+    priceReductionDesc: "reductions.amount",
+    priceAsc: validListingPriceSql("s"),
+    priceDesc: validListingPriceSql("s"),
+    mileageAsc: "s.mileage_km",
+    mileageDesc: "s.mileage_km",
+    yearDesc: "s.year_model",
+    sourceUpdatedDesc: "s.source_updated_date",
+  };
+  return { value: values[sort], direction: sort.endsWith("Asc") ? "asc" : "desc" };
 }
 
 function validAnalyticsMileageSql(alias: string) {

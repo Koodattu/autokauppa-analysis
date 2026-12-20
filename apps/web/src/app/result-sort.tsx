@@ -26,8 +26,8 @@ export function ResultSort({ href, scope = "listings" }: { href: string; scope?:
     }}>
     {[...params].filter(([key]) => key !== sortName && key !== pageName).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
     <label>Sort by <select name={sortName} defaultValue={sort} aria-label={listings ? undefined : `Sort ${scope} evidence by`}>
-      {listings && <option value="firstSeenDesc">First observed: newest</option>}
-      {listings && <option value="priceReductionDesc">Largest recorded reduction</option>}
+      {listings && <option value="firstSeenDesc">First seen (newest)</option>}
+      {listings && <option value="priceReductionDesc">Largest price cut</option>}
       <option value="lastSeenDesc">Recently observed</option>
       {listings && <option value="sourceUpdatedDesc">Recently updated</option>}
       <option value="priceAsc">Lowest price</option>

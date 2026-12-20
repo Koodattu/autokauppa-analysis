@@ -192,7 +192,7 @@ const publicQueryRateLimit = createRateLimitMiddleware(publicQueryLimiter, "publ
 app.use("/filters", publicQueryRateLimit);
 app.use("/analytics/*", publicQueryRateLimit);
 app.use("/market/*", publicQueryRateLimit);
-app.use("/listings", publicQueryRateLimit);
+// The wildcard includes the collection itself. A separate /listings handler charges twice.
 app.use("/listings/*", publicQueryRateLimit);
 app.use("/admin/login", createRateLimitMiddleware(loginLimiter, "admin-login", now));
 app.use("/admin/crawler/run", createRateLimitMiddleware(adminMutationLimiter, "admin-mutation", now));
@@ -256,8 +256,10 @@ app.get("/analytics/trends", async (c) => {
     return c.json({ error: "invalid_query", issues: result.issues }, 400);
   }
 
-  const snapshot = await analyticsSnapshotCache.get(result.query);
-  const timeSeries = await analyticsTimeSeriesCache.get(result.query);
+  const [snapshot, timeSeries] = await Promise.all([
+    analyticsSnapshotCache.get(result.query),
+    analyticsTimeSeriesCache.get(result.query),
+  ]);
   c.header("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
   c.header("X-Analytics-Cache", timeSeries.status);
   c.header("X-Analytics-Cache-Age", String(Math.floor(timeSeries.ageMs / 1000)));

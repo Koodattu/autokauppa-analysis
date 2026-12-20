@@ -85,6 +85,28 @@ describeDatabase("PostgreSQL product integration", () => {
     expect(Object.keys(rows[0]!).sort()).toEqual(["askingPriceEur", "availability", "lastSeenAt", "listingId", "make", "mileageKm", "model", "observedSoldPriceEur", "yearModel"]);
   });
 
+  it("keeps the most recent reduction, full count and coverage across pages and incomplete runs", async () => {
+    const queryId = await insertSourceQuery("current", "reductions");
+    const run = await insertRun(queryId, "current", "2026-08-15T10:00:00Z");
+    for (const [day, price] of [["01", 15000], ["11", 10000], ["12", 0], ["13", 9700]] as const) {
+      await insertObservation(run, queryId, "current", "recent", "active", `2026-08-${day}T09:00:00Z`, price);
+    }
+    await insertObservation(run, queryId, "current", "old", "active", "2026-08-01T09:00:00Z", 14000);
+    await insertObservation(run, queryId, "current", "old", "active", "2026-08-02T09:00:00Z", 12000);
+    await sql`update crawl_runs set is_complete = false where id = ${run}`;
+    const query = listingSearchQuerySchema.parse({ availability: "current", sort: "priceReductionDesc" });
+    const all = await searchListings(sql, query);
+    expect(all.items.map((row) => row.priceReductionEur)).toEqual([2000, 300]);
+    const recent = await searchListings(sql, { ...query, activity: "priceReduced" });
+    expect(recent.items.map((row) => row.priceReductionEur)).toEqual([300]);
+    expect(recent.coverage).toMatchObject({ completeness: "partial", sampleSize: 1 });
+    const scoped = await searchListings(sql, { ...query, make: "Toyota", model: "Corolla", activity: "priceReduced", sort: "sourceUpdatedDesc" });
+    expect(scoped.items).toEqual(recent.items);
+    const beyond = await searchListings(sql, { ...query, page: 2 });
+    expect(beyond.items).toEqual([]);
+    expect(beyond.pagination.totalItems).toBe(2);
+  });
+
   it("distinguishes an unobserved sold period from an observed zero", async () => {
     const currentQueryId = await insertSourceQuery("current", "current-test");
     const soldQueryId = await insertSourceQuery("sold", "sold-test");

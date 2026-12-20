@@ -43,6 +43,14 @@ beforeEach(() => {
 });
 
 describe("research history journey", () => {
+  it("loads identical groups only once while rendering both sides", async () => {
+    const params = { make: "Toyota", comparing: "1", compareMake: "Toyota", compareAvailability: "current" };
+    const html = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve(params) }));
+    expect(html).toContain("Comparison group");
+    expect(api.series).toHaveBeenCalledTimes(1);
+    expect(api.research).toHaveBeenCalledTimes(1);
+  });
+
   it("shows both groups' actual historical values and drills into the edited group without losing the other", async () => {
     const params = { make: "Toyota", from: "2026-09-01", to: "2026-09-30", page: "2", comparing: "1",
       compareMake: "Tesla", compareFrom: "2026-10-01", compareTo: "2026-10-02", compareInterval: "day", comparePage: "3" };
@@ -72,6 +80,20 @@ describe("research history journey", () => {
     expect(comparedRequest.get("make")).toBe("Tesla");
     expect(comparedRequest.get("interval")).toBe("day");
     expect(comparedRequest.get("from")).toBe("2026-10-01");
+  });
+
+  it("keeps latest listing links in scope and flags small samples and unconfirmed coverage", async () => {
+    api.research.mockResolvedValueOnce({ ...research, mode: "current",
+      coverage: { ...research.coverage, completeness: "unknown" } });
+    api.series.mockResolvedValueOnce({ appliedFilters: { availability: "current", interval: "week" },
+      marketOverTime: [{ ...point("2026-09-07", 10000), askingPriceSampleSize: 2 }, point("2026-09-14", 12000)] });
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({ make: "Toyota", page: "3" }) }));
+    const browse = container.querySelector<HTMLAnchorElement>(".research-links a")!;
+    expect(new URL(browse.href).searchParams.get("make")).toBe("Toyota");
+    expect(new URL(browse.href).searchParams.has("page")).toBe(false);
+    expect(container.textContent).toContain("fewer than five prices");
+    expect(container.textContent).toContain("only part of the market");
   });
 
   it("keeps the working group visible when the other has no price history", async () => {

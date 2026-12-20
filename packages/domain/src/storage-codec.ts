@@ -62,10 +62,11 @@ export function unpackStorageValue(packed: BlockReference & {
     throw new Error("Invalid storage bundle size");
   }
   const decoded = brotliDecompressSync(packed.content, { maxOutputLength: MAX_DECODED_BYTES });
-  if (decoded.length !== packed.decodedBytes || sha256(decoded.toString("utf8")) !== packed.digest) {
+  const text = decoded.toString("utf8");
+  if (decoded.length !== packed.decodedBytes || sha256(text) !== packed.digest) {
     throw new Error("Storage bundle checksum mismatch");
   }
-  return JSON.parse(decoded.toString("utf8")) as unknown;
+  return JSON.parse(text) as unknown;
 }
 
 // JSON is kept as text here so migrating a PostgreSQL jsonb value never rounds

@@ -81,6 +81,16 @@ describe("market model options", () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({ comparing: "1", compareMake: "Toyota", compareFrom: "2026-10-01", comparePage: "2" });
   });
 
+  it("updates the year and powertrain options when changing makes", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      ...filters, yearRange: { min: 1990, max: 2020 }, fuelTypes: ["Hybrid"], transmissions: ["Automatic"],
+    })));
+    await selectMake("Toyota");
+    expect(container.querySelector<HTMLInputElement>('[name="modelYear"]')!.min).toBe("1990");
+    expect(container.querySelector('[name="fuelType"]')?.textContent).toContain("Hybrid");
+    expect(container.querySelector('[name="transmission"]')?.textContent).toContain("Automatic");
+  });
+
   it("recovers from a stalled request and retries without losing the selected make", async () => {
     const deadline = new AbortController();
     vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);

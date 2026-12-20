@@ -66,9 +66,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
       <SiteHeader active="listings" />
 
       <nav className="breadcrumb" aria-label="Breadcrumb">
-        <Link href={listingsHref}>{returnLabel}</Link>
-        <span aria-hidden="true">/</span>
-        <span>{data.listing.sourceListingId}</span>
+        <Link href={listingsHref}><span aria-hidden="true">‹ </span>{returnLabel}</Link>
       </nav>
 
       <section className="listing-heading">
@@ -97,75 +95,77 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
         ) : null}
       </section>
 
-      <section className="listing-hero">
-        <ListingGallery images={data.imageMetadata} title={title} />
+      <nav className="detail-sections" aria-label="Listing sections">
+        <a href="#history">Price history</a>
+        <a href="#peers">Comparable cars ({formatNumber(data.marketContext.sampleSize)})</a>
+        {detailGroups.length > 0 && <a href="#specs">Vehicle details</a>}
+      </nav>
+      <div className="listing-hero">
+        {data.imageMetadata.length > 0 && <ListingGallery images={data.imageMetadata} title={title} />}
         <aside className="listing-summary panel">
           <div className="listing-price">
-            <span>{data.listing.availability === "sold" ? "Price shown on observed-sold listing" : "Asking price"}</span>
+            <span>{data.listing.availability === "sold" ? "Price shown on sold ad" : "Asking price"}</span>
             <strong>{formatListingPrice(data.listing.askingPriceEur ?? data.listing.observedSoldPriceEur)}</strong>
             <PricePosition context={data.marketContext} price={data.listing.askingPriceEur ?? data.listing.observedSoldPriceEur} />
-            <p>
-              Observed listing evidence—not a confirmed completed transaction price.
-            </p>
+            {data.listing.availability === "sold" && <p>The actual sale price is unknown.</p>}
           </div>
           <dl className="summary-list">
             <SummaryRow label="Mileage" value={formatKm(data.listing.mileageKm)} />
-            <SummaryRow label="Model year" value={data.listing.yearModel ? String(data.listing.yearModel) : "–"} />
+            <SummaryRow label="Fuel" value={details?.fuelTypeSourceLabel ?? "–"} />
             <SummaryRow label="Transmission" value={details?.transmissionSourceLabel ?? "–"} />
-            <SummaryRow label="Updated on source" value={formatDateOnly(sourceUpdatedDate)} />
+            {sourceUpdatedDate && <SummaryRow label="Updated on source" value={formatDateOnly(sourceUpdatedDate)} />}
             <SummaryRow label="First observed" value={formatDateTime(data.listing.firstSeenAt)} />
             <SummaryRow label="Last observed" value={formatDateTime(data.listing.lastSeenAt)} />
           </dl>
           <SaveCar id={data.listing.listingId} title={title} />
+          {!data.imageMetadata.length && <small className="muted">No images observed</small>}
         </aside>
-      </section>
-
+        <section className="panel history-panel" id="history">
+          <div className="panel-heading">
+            <div>
+              <h2>Price history</h2>
+              <p>Changes between observations may be missing.</p>
+            </div>
+            <span>{data.history.length === 500 ? "Latest " : ""}{formatNumber(data.history.length)} {data.history.length === 1 ? "observation" : "observations"}</span>
+          </div>
+          {data.history.length === 0 ? (
+            <p className="muted">No history recorded.</p>
+          ) : (
+            <>
+              <HistoryInsight history={data.history} />
+              {hasHistoryChart ? <LazyListingHistoryChart history={data.history} /> : null}
+              <details className="chart-data"><summary>View recorded observations</summary><div className="history-table-wrap" tabIndex={0} role="region" aria-label="Listing observations">
+                <table className="history-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Observed</th>
+                      <th scope="col">Availability</th>
+                      <th scope="col">Price</th>
+                      <th scope="col">Mileage</th>
+                      <th scope="col">Updated on source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.history.map((row, index) => (
+                      <tr key={`${row.observedAt}-${index}`}>
+                        <td>{formatDateTime(row.observedAt)}</td>
+                        <td>{labelAvailability(row.availability)}</td>
+                        <td>{formatListingPrice(row.askingPriceEur ?? row.observedSoldPriceEur)}</td>
+                        <td>{formatKm(row.mileageKm)}</td>
+                        <td>{formatDateOnly(row.sourceUpdatedDate)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div></details>
+            </>
+          )}
+        </section>
+      </div>
       <MarketContext context={data.marketContext} returnTo={listingsHref} />
 
-      <section className="panel history-panel">
-        <div className="panel-heading">
-          <div>
-            <h2>History</h2>
-            <p>Dates are observations unless “updated on source” is shown separately.</p>
-          </div>
-          <span>{formatNumber(data.history.length)} observations</span>
-        </div>
-        {data.history.length === 0 ? (
-          <p className="muted">No history recorded.</p>
-        ) : (
-          <>
-            <HistoryInsight history={data.history} />
-            {hasHistoryChart ? <LazyListingHistoryChart history={data.history} /> : null}
-            <details className="chart-data"><summary>View recorded observations</summary><div className="history-table-wrap">
-              <table className="history-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Observed</th>
-                    <th scope="col">Availability</th>
-                    <th scope="col">Price</th>
-                    <th scope="col">Mileage</th>
-                    <th scope="col">Updated on source</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.history.map((row, index) => (
-                    <tr key={`${row.observedAt}-${index}`}>
-                      <td>{formatDateTime(row.observedAt)}</td>
-                      <td>{labelAvailability(row.availability)}</td>
-                      <td>{formatListingPrice(row.askingPriceEur ?? row.observedSoldPriceEur)}</td>
-                      <td>{formatKm(row.mileageKm)}</td>
-                      <td>{formatDateOnly(row.sourceUpdatedDate)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div></details>
-          </>
-        )}
-      </section>
-
       {detailGroups.length > 0 ? (
-        <section className="panel spec-workspace" aria-label="Vehicle details">
+        <section id="specs" className="panel spec-workspace" aria-label="Vehicle details">
           {detailGroups.map((group) => (
             <section className="spec-group" key={group.title}>
               <h2>{group.title}</h2>
@@ -236,7 +236,7 @@ function MarketContext({ context, returnTo }: { context: PublicListingDetailResp
       ? "observed-sold listing-price"
       : "price";
   return (
-    <section className="panel market-context-panel" aria-labelledby="market-context-title">
+    <section id="peers" className="panel market-context-panel" aria-labelledby="market-context-title">
       <div className="panel-heading">
         <div>
           <h2 id="market-context-title">Comparable cars and evidence</h2>
@@ -252,7 +252,7 @@ function MarketContext({ context, returnTo }: { context: PublicListingDetailResp
         <SummaryRow label="Recorded price changes" value={formatNumber(context.recordedPriceChangeCount)} />
       </dl>
       {context.sampleSize > 0 && context.sampleSize < 5 ? (
-        <p className="market-context-caveat">The comparable sample is very small; treat the price position as directional only.</p>
+        <p className="market-context-caveat">Too few prices to rank this car. Check the individual listings.</p>
       ) : null}
       {context.limitations?.map((limitation) => <p className="muted" key={limitation}>{limitation}</p>)}
       <p className="muted">Observed duration runs from first to last capture, not from publication to sale. The target listing is excluded from its own benchmark.</p>
@@ -265,7 +265,7 @@ function MarketContext({ context, returnTo }: { context: PublicListingDetailResp
 
 function PricePosition({ context, price }: { context: PublicListingDetailResponse["marketContext"]; price: number | null }) {
   if (price === null || price <= 0) return <p>No usable price is recorded for this listing. Inspect comparable cars below.</p>;
-  if (context.medianPriceEur === null || context.sampleSize < 5) return <p>Not enough comparable prices for a price position. Inspect the available evidence below.</p>;
+  if (context.medianPriceEur === null || context.sampleSize < 5) return <p>At least five comparable prices are needed to rank this car.</p>;
   const difference = price - context.medianPriceEur;
   const low = Math.min(price, context.priceP25Eur ?? price) * 0.9;
   const high = Math.max(price, context.priceP75Eur ?? price) * 1.1;
@@ -287,39 +287,33 @@ function formatPricePosition(percentile: number | null) {
 }
 
 function HistoryInsight({ history }: { history: PublicListingDetailResponse["history"] }) {
-  const prices = history
-    .map((row) => ({
-      value: row.askingPriceEur ?? row.observedSoldPriceEur,
-      observedAt: row.observedAt,
-    }))
-    .filter((row): row is { value: number; observedAt: string } => row.value !== null && row.value > 0)
-    .sort((left, right) => left.observedAt.localeCompare(right.observedAt));
+  const prices = history.map((row) => row.askingPriceEur).filter((price): price is number => price !== null && price > 0);
 
   if (prices.length === 0) {
-    return <p className="history-insight">No price observations are available for this listing.</p>;
+    return <p className="history-insight">No asking price recorded.</p>;
   }
 
   if (prices.length === 1) {
-    return <p className="history-insight">Only one price observation is available for this listing.</p>;
+    return <p className="history-insight">Only one asking price recorded.</p>;
   }
 
   const first = prices[0];
   const last = prices[prices.length - 1];
-  const difference = last.value - first.value;
+  const difference = last - first;
   if (difference === 0) {
-    const allPricesMatch = prices.every((price) => price.value === first.value);
+    const allPricesMatch = prices.every((price) => price === first);
     return (
       <p className="history-insight">
         {allPricesMatch
-          ? `No price change was recorded across ${formatNumber(prices.length)} price observations.`
-          : "The latest recorded price matches the first observation, with changes recorded in between."}
+          ? `The asking price stayed the same across ${formatNumber(prices.length)} observations.`
+          : "The asking price changed and then returned to its starting value."}
       </p>
     );
   }
 
   return (
     <p className="history-insight">
-      The latest recorded price is <strong>{formatCurrency(Math.abs(difference))} {difference > 0 ? "higher" : "lower"}</strong> than the first price observation.
+      The last recorded asking price is <strong>{formatCurrency(Math.abs(difference))} {difference > 0 ? "higher" : "lower"}</strong> than the first shown here.
     </p>
   );
 }

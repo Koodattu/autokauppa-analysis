@@ -2,9 +2,9 @@ import Link from "next/link";
 
 const destinations = [
   { page: "overview", href: "/", label: "Overview" },
-  { page: "analyze", href: "/analyze", label: "Analyze" },
-  { page: "compare", href: "/compare", label: "Saved & compare" },
   { page: "listings", href: "/listings", label: "Listings" },
+  { page: "analyze", href: "/analyze", label: "Price research" },
+  { page: "compare", href: "/compare", label: "Saved & compare" },
   { page: "methodology", href: "/methodology", label: "Methodology" },
 ] as const;
 
@@ -28,8 +28,7 @@ export function SiteHeader({ active }: { active?: "overview" | "analyze" | "list
             strokeLinejoin="round"
             strokeWidth="1.8"
           >
-            <circle cx="10" cy="10" r="5.25" />
-            <path d="m14 14 4.5 4.5" />
+            <path d="M3 19h18M5 15v-4m7 4V8m7 7V4" />
           </svg>
         </span>
         <span className="brand-name">Nettiauto Analytics</span>
@@ -38,6 +37,7 @@ export function SiteHeader({ active }: { active?: "overview" | "analyze" | "list
         {destinations.map(navLink)}
         <button type="button" className="nav-more" popoverTarget="more-destinations">More</button>
         <div id="more-destinations" className="nav-popover" popover="auto">
+          <Link href="/lookup">Find by listing ID</Link>
           {destinations.filter(({ page }) => page !== "analyze" && page !== "listings").map(navLink)}
         </div>
       </nav>
@@ -46,7 +46,7 @@ export function SiteHeader({ active }: { active?: "overview" | "analyze" | "list
           Admin
         </Link>
       ) : (
-        <span className="header-context">Observed Finnish market data</span>
+        <Link className="header-context" href="/lookup">Find by listing ID</Link>
       )}
     </header>
   );

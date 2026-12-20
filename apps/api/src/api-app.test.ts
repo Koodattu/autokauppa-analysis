@@ -47,6 +47,17 @@ describe("ApiApp HTTP interface", () => {
     expect(await response.json()).toEqual({ error: "query_timeout" });
   });
 
+  it("charges one public request for each listing search and detail read", async () => {
+    const app = createApiApp({ sql, config, logger, now: () => 0 });
+    for (let index = 0; index < 120; index++) {
+      const path = index % 2 ? "/listings/invalid" : "/listings?make=Ford&make=Volvo";
+      const response = await app.fetch(new Request("http://api.test" + path));
+      expect(response.status).toBe(index % 2 ? 404 : 400);
+      expect(response.headers.get("X-RateLimit-Remaining")).toBe(String(119 - index));
+    }
+    expect((await app.fetch(new Request("http://api.test/listings"))).status).toBe(429);
+  });
+
   it("rate limits one forwarded visitor without blocking another", async () => {
     const app = createApiApp({ sql, config, logger, now: () => 0 });
     const request = (address: string) => app.fetch(new Request(

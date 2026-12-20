@@ -42,7 +42,7 @@ export function VehicleComparison({ cars }: { cars: PublicListingDetailResponse[
     ["First observed", (car) => formatDate(car.listing.firstSeenAt)],
     ["Last observed", (car) => formatDate(car.listing.lastSeenAt)],
     ["Recorded price changes", (car) => String(car.marketContext.recordedPriceChangeCount)],
-    ["Comparable median", (car) => `${formatCurrency(car.marketContext.medianPriceEur)} (${car.marketContext.sampleSize} prices)`],
+    ["Comparable median", (car) => `${formatCurrency(car.marketContext.medianPriceEur)} (${car.marketContext.sampleSize} prices${car.marketContext.sampleSize < 5 ? ", small sample" : ""})`],
   ];
   const visibleRows = rows.filter(([, value]) => !differences || new Set(cars.map(value)).size > 1);
   return <section className="panel" id="car-comparison"><div className="comparison-controls"><label><input type="checkbox" checked={differences} disabled={cars.length < 2} onChange={(e) => updateView({ differences: e.target.checked })} /> Show differences only</label>
@@ -52,6 +52,9 @@ export function VehicleComparison({ cars }: { cars: PublicListingDetailResponse[
     {cars.length === 1 && <p>Choose another car to compare. All recorded details are shown for this car.</p>}
     {cars.length > 2 && <p className="muted comparison-scroll-hint">Scroll the table sideways to compare all {cars.length} cars. Detail labels stay visible.</p>}
     <div className="chart-table-wrap" role="region" aria-label="Car comparison table" tabIndex={0}><table className="chart-table vehicle-comparison" style={cars.length > 2 ? { minWidth: 110 + cars.length * 150 } : undefined}>
+      <caption>{cars.some(({ listing }) => listing.availability === "sold")
+        ? "Prices shown in ads. Actual sale prices are unknown."
+        : "Asking prices"}</caption>
       <colgroup><col className="comparison-label-column" />{cars.map((car) => <col key={car.listing.listingId} />)}</colgroup>
       <thead><tr><th scope="col">Detail</th>{cars.map((car) => <th scope="col" key={car.listing.listingId}><Link className="comparison-car-title" href={`/listings/${car.listing.listingId}?returnTo=${encodeURIComponent(`${href}#car-comparison`)}`}>{car.listing.make} {car.listing.model} {car.listing.yearModel}</Link>{car.listing.listingId === reference && <small className="comparison-reference">Reference</small>}
         <Link className="comparison-remove" aria-label={`Remove ${car.listing.make} ${car.listing.model} ${car.listing.yearModel} from this comparison`}
@@ -61,7 +64,7 @@ export function VehicleComparison({ cars }: { cars: PublicListingDetailResponse[
       {visibleRows.length === 0 && <tr><td colSpan={cars.length + 1}><p>No recorded differences in these fields. Missing details may still differ.</p><button className="secondary-button" onClick={() => updateView({ differences: false })}>Show all details</button></td></tr>}
     </tbody></table></div>
     <EquipmentComparison cars={cars} differences={differences} showAll={() => updateView({ differences: false })} />
-    <p className="muted">Each car’s market comparison uses its own peer group. Sold listing prices are not transaction prices. Removing a car from this view keeps your saved cars and selection.</p>
+    <p className="muted">Each car’s market comparison uses its own peer group. Removing a car from this view keeps your saved cars and selection.</p>
   </section>;
 }
 

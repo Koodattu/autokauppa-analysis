@@ -10,6 +10,7 @@ type GalleryImage = PublicListingDetailResponse["imageMetadata"][number];
 export function ListingGallery({ images, title }: { images: GalleryImage[]; title: string }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [failedUrls, setFailedUrls] = useState<string[]>([]);
+  const [showAll, setShowAll] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const failedUrlSet = new Set(failedUrls);
@@ -71,7 +72,7 @@ export function ListingGallery({ images, title }: { images: GalleryImage[]; titl
 
       {availableImages.length > 1 ? (
         <div className="gallery-thumbnails" aria-label="Choose image">
-          {availableImages.map((image, index) => (
+          {(showAll ? availableImages : availableImages.slice(0, 4)).map((image, index) => (
             <button
               key={`${image.imageUrl}-${image.position ?? index}`}
               className={index === activeIndex ? "selected" : undefined}
@@ -92,6 +93,8 @@ export function ListingGallery({ images, title }: { images: GalleryImage[]; titl
               />
             </button>
           ))}
+          {!showAll && availableImages.length > 4 &&
+            <button type="button" className="secondary-button" onClick={() => setShowAll(true)}>Show all {availableImages.length}</button>}
         </div>
       ) : null}
 

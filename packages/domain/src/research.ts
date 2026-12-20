@@ -47,23 +47,21 @@ export async function getPriceResearch(sql: Sql, query: ListingSearchQuery) {
       ${candidates ? "join matching_listings matching on matching.listing_id = sighting.listing_id" : ""}
       order by sighting.listing_id, sighting.seen_at desc, sighting.id desc
     ), snapshots as (
-      ${historical ? `select snapshot.*, l.source_listing_id, snapshot.availability as research_availability,
+      ${historical ? `select snapshot.*, snapshot.availability as research_availability,
         sighting.seen_at as research_seen_at
         from selected_sightings sighting
-        join listings l on l.id = sighting.listing_id
         join lateral (
           select s.* from listing_snapshots s where s.listing_id = sighting.listing_id
             and s.observed_at <= sighting.seen_at
           order by s.observed_at desc, (s.raw_listing_record_id = sighting.raw_listing_record_id) desc,
             s.created_at desc, s.id desc limit 1
-        ) snapshot on true` : `select snapshot.*, l.source_listing_id, l.current_availability as research_availability,
+        ) snapshot on true` : `select snapshot.*, l.current_availability as research_availability,
           l.last_seen_at as research_seen_at from listings l
           join listing_snapshots snapshot on snapshot.id = l.latest_snapshot_id`}
     ), cohort as materialized (
       select s.listing_id, s.make_source_label, s.model_source_label, s.year_model,
         s.research_availability, s.research_seen_at, s.mileage_km,
-        s.seller_source_label, s.seller_type_source_label, s.source_updated_date,
-        s.body_type_source_label, s.source_listing_id,
+        s.body_type_source_label,
         s.id as snapshot_id,
         case when s.research_availability = 'active' then nullif(s.asking_price_eur, 0)
           when s.research_availability = 'sold' then nullif(s.observed_sold_price_eur, 0) end as price,
@@ -73,7 +71,12 @@ export async function getPriceResearch(sql: Sql, query: ListingSearchQuery) {
       mileage_km, body_type_source_label, price, fuel, transmission from cohort where price > 0),
     band_width as (select greatest(1000, ceil(coalesce(percentile_cont(0.95) within group (order by price), 10000) / 10000) * 1000)::int as width from priced),
     bands as (select least(10, floor(price / width))::int as band, width, count(*)::int as count from priced cross join band_width group by band, width),
-    evidence as (select * from cohort order by ${order} limit 25 offset $${params.length + 1}),
+    evidence as (
+      select page.*, l.source_listing_id, s.seller_source_label, s.seller_type_source_label, s.source_updated_date
+      from (select * from cohort order by ${order} limit 25 offset $${params.length + 1}) page
+      join listings l on l.id = page.listing_id
+      join listing_snapshots s on s.id = page.snapshot_id
+    ),
     point_sample as (select listing_id, year_model, mileage_km, price from priced
       where mileage_km between 0 and 2000000 order by md5(listing_id::text), listing_id limit 300)
     select
@@ -131,7 +134,7 @@ export async function getPriceResearch(sql: Sql, query: ListingSearchQuery) {
 
 export async function getDatasetOverview(sql: Sql) {
   const [result] = await sql.unsafe(`
-    with latest as (select l.*, s.asking_price_eur from listings l join listing_snapshots s on s.id = l.latest_snapshot_id),
+    with latest as (select l.id, l.current_availability, l.first_seen_at, l.last_seen_at, s.asking_price_eur from listings l join listing_snapshots s on s.id = l.latest_snapshot_id),
     anchor as (select max(last_seen_at) as at from latest where current_availability = 'active'),
     changes as (
       select listing_id, observed_at, asking_price_eur,

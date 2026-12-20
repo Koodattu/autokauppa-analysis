@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getFilterMetadata, getPriceResearch, getAnalyticsTimeSeries, ApiError } from "@/lib/server-api";
 import { listingSearchUrlFilter } from "@nettiauto/schemas";
 import { cloneComparisonHref, comparisonParams, researchHref, researchQuery, swapResearchHref } from "@/lib/research-navigation";
+import { formatPageFilters } from "@/lib/url-filter-navigation";
 import { SiteHeader } from "../site-header";
 import { MarketFilterForm, type PageSearchParams } from "../market-filter-form";
 import { SaveSearch } from "../saved-workspace";
@@ -18,12 +19,16 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
   const query = listingSearchUrlFilter.format(primary.query).toString();
   let data;
   try {
+    const otherQuery = comparison?.ok ? listingSearchUrlFilter.format(comparison.query).toString() : null;
+    const metadata = (make?: string) => getFilterMetadata(`?${new URLSearchParams(make ? { make } : {})}`);
+    const filters = metadata(primary.query.make);
+    const research = getPriceResearch(`?${query}`);
+    const series = getAnalyticsTimeSeries(`?${query}`);
     data = await Promise.all([
-      getFilterMetadata(`?${new URLSearchParams({ ...(primary.query.make ? { make: primary.query.make } : {}) })}`),
-      getPriceResearch(`?${query}`), getAnalyticsTimeSeries(`?${query}`),
-      comparison?.ok ? getPriceResearch(`?${listingSearchUrlFilter.format(comparison.query)}`) : Promise.resolve(null),
-      comparison?.ok ? getFilterMetadata(`?${new URLSearchParams({ ...(comparison.query.make ? { make: comparison.query.make } : {}) })}`) : Promise.resolve(null),
-      comparison?.ok ? getAnalyticsTimeSeries(`?${listingSearchUrlFilter.format(comparison.query)}`) : Promise.resolve(null),
+      filters, research, series,
+      otherQuery === null ? null : otherQuery === query ? research : getPriceResearch(`?${otherQuery}`),
+      comparison?.ok ? comparison.query.make === primary.query.make ? filters : metadata(comparison.query.make) : null,
+      otherQuery === null ? null : otherQuery === query ? series : getAnalyticsTimeSeries(`?${otherQuery}`),
     ]);
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
@@ -35,14 +40,17 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
   const delta = compared?.summary.median !== null && compared?.summary.median !== undefined && research.summary.median !== null ? compared.summary.median - research.summary.median : null;
   const clearComparison = Object.fromEntries(Object.entries(params).filter(([key]) => !key.startsWith("compar")));
   return <main className="shell public-shell"><SiteHeader active="analyze" />
-    <section className="page-heading"><div className="heading-copy"><h1>{title} price research</h1><p>Explore observed prices, then change the cars or dates to answer your question.</p></div></section>
+    <section className="page-heading"><div className="heading-copy"><h1>{title} price research</h1></div></section>
     <div className="research-toolbar">
       <nav aria-label="Research sections"><a href="#research-trend">Price history</a><a href="#research-exploration">Price factors</a><a href="#research-evidence">Listing evidence</a></nav>
-      {!compared && <Link className="button-link secondary-button" href={`${cloneComparisonHref(params)}#comparison-research`}>Compare cars or periods</Link>}
+      <div className="research-links">
+        {research.mode === "current" && <Link href={`/listings?${formatPageFilters({ ...primary.query, page: 1 })}`}>Browse matching listings</Link>}
+        {!compared && <Link className="button-link secondary-button" href={`${cloneComparisonHref(params)}#comparison-research`}>Compare groups or dates</Link>}
+      </div>
     </div>
     <div className={compared ? "period-comparison" : ""}>
       <ResearchSummary data={research} params={params} id="primary-research" title={compared ? "Primary group" : "Selected prices"}>
-        <details className="research-editor" key={`primary-${query}`}><summary>Change primary cars or dates</summary>
+        <details className="research-editor" key={`primary-${query}`}><summary>{compared ? "Change primary cars or dates" : "Change cars or dates"}</summary>
           <MarketFilterForm action="/analyze" variant="analytics" filters={filters} params={params} resultAnchor="primary-research" />
         </details>
       </ResearchSummary>

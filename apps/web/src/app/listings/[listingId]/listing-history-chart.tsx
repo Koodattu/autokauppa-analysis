@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   CartesianGrid,
   Line,
@@ -11,13 +12,14 @@ import {
   type TooltipContentProps,
 } from "recharts";
 import type { PublicListingDetailResponse } from "@/lib/api";
-import { formatCompactNumber, formatCurrency, formatDate, formatKm, formatMonthDay } from "@/lib/format";
+import { formatCompactNumber, formatCurrency, formatDate, formatKm } from "@/lib/format";
 
 type HistoryRow = PublicListingDetailResponse["history"][number];
 
 export function ListingHistoryChart({ history }: { history: HistoryRow[] }) {
+  const [showMileage, setShowMileage] = useState(false);
   const chartHistory = history.map((row) => ({
-    ...row,
+    ...row, time: Date.parse(row.observedAt),
     askingPriceEur: (row.askingPriceEur ?? 0) > 0 ? row.askingPriceEur : null,
     observedSoldPriceEur: (row.observedSoldPriceEur ?? 0) > 0 ? row.observedSoldPriceEur : null,
   }));
@@ -28,53 +30,48 @@ export function ListingHistoryChart({ history }: { history: HistoryRow[] }) {
     return null;
   }
 
+  const asking = chartHistory.some((row) => row.askingPriceEur !== null);
+  const sold = chartHistory.some((row) => row.observedSoldPriceEur !== null);
+  const mileage = chartHistory.some((row) => row.mileageKm !== null);
+  const distance = showMileage || (!asking && !sold);
   return (
     <div className="history-visual">
       <div className="history-legend" aria-label="History chart legend">
-        <span><i className="history-line history-asking" aria-hidden="true" /> Asking price</span>
-        <span><i className="history-line history-sold" aria-hidden="true" /> Observed-sold listing price</span>
-        <span><i className="history-line history-mileage" aria-hidden="true" /> Mileage</span>
-        <small>Left axis: price · right axis: mileage</small>
+        {!distance && asking && <span><i className="history-line history-asking" aria-hidden="true" /> Asking price</span>}
+        {!distance && sold && <span><i className="history-line history-sold" aria-hidden="true" /> Price on sold ad</span>}
+        {distance && <span>Mileage</span>}
+        {mileage && (asking || sold) && <button className="secondary-button" type="button" onClick={() => setShowMileage(!distance)}>
+          {distance ? "Show prices" : "Show mileage"}
+        </button>}
       </div>
-      <div className="history-chart" aria-label="Listing price on the left axis and mileage on the right axis by observation date">
+      <div className="history-chart" aria-label={distance ? "Mileage by observation date" : "Prices by observation date"}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={chartHistory}
             margin={{ top: 8, right: 8, bottom: 4, left: 8 }}
             title="Listing history"
-            desc="Asking price, price shown on an observed-sold listing, and mileage by observation date"
+            desc={distance ? "Recorded mileage" : "Prices shown in the listing"}
           >
           <CartesianGrid stroke="var(--public-chart-grid)" strokeDasharray="3 3" vertical={false} />
           <XAxis
-            dataKey="observedAt"
-            tickFormatter={formatShortDate}
+            dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]}
+            tickFormatter={formatDate}
             axisLine={false}
             tickLine={false}
             minTickGap={28}
             tick={{ fill: "var(--public-chart-axis)", fontSize: 11 }}
           />
           <YAxis
-            yAxisId="price"
             domain={["auto", "auto"]}
-            tickFormatter={formatCurrency}
+            tickFormatter={distance ? formatCompactKm : formatCurrency}
             allowDecimals={false}
             axisLine={false}
             tickLine={false}
             width={88}
             tick={{ fill: "var(--public-chart-axis)", fontSize: 11 }}
           />
-          <YAxis
-            yAxisId="mileage"
-            orientation="right"
-            tickFormatter={formatCompactKm}
-            axisLine={false}
-            tickLine={false}
-            width={62}
-            tick={{ fill: "var(--public-chart-axis)", fontSize: 11 }}
-          />
           <Tooltip content={(props) => <HistoryTooltip {...props} />} />
-          <Line
-            yAxisId="price"
+          {!distance && <Line
             type="stepAfter"
             dataKey="askingPriceEur"
             name="Asking price"
@@ -83,9 +80,8 @@ export function ListingHistoryChart({ history }: { history: HistoryRow[] }) {
             dot={{ r: 3, fill: "white", stroke: "var(--public-chart-asking)", strokeWidth: 2 }}
             connectNulls={false}
             isAnimationActive={false}
-          />
-          <Line
-            yAxisId="price"
+          />}
+          {!distance && <Line
             type="stepAfter"
             dataKey="observedSoldPriceEur"
             name="Observed-sold listing price"
@@ -95,19 +91,18 @@ export function ListingHistoryChart({ history }: { history: HistoryRow[] }) {
             dot={{ r: 3, fill: "var(--public-chart-sold)", stroke: "var(--public-chart-sold)", strokeWidth: 1 }}
             connectNulls={false}
             isAnimationActive={false}
-          />
-          <Line
-            yAxisId="mileage"
-            type="stepAfter"
+          />}
+          {distance && <Line
+            type="linear"
             dataKey="mileageKm"
             name="Mileage"
             stroke="var(--public-chart-history)"
             strokeWidth={1.8}
             strokeDasharray="2 4"
-            dot={false}
-            connectNulls
+            dot={{ r: 3 }}
+            connectNulls={false}
             isAnimationActive={false}
-          />
+          />}
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -122,7 +117,7 @@ function HistoryTooltip({ active, payload, label }: TooltipContentProps) {
   const row = (payload[0]?.payload ?? {}) as HistoryRow;
   return (
     <div className="chart-tooltip">
-      <strong>Observed {formatDate(String(label ?? ""))}</strong>
+      <strong>Observed {formatDate(Number(label))}</strong>
       {payload
         .filter((entry) => entry.value !== null && entry.value !== undefined)
         .map((entry) => (
@@ -142,14 +137,6 @@ function HistoryTooltip({ active, payload, label }: TooltipContentProps) {
   );
 }
 
-function formatShortDate(value: string) {
-  return formatMonthDay(value);
-}
-
 function formatCompactKm(value: number) {
-  return `${compact(value)} km`;
-}
-
-function compact(value: number) {
-  return formatCompactNumber(value);
+  return `${formatCompactNumber(value)} km`;
 }

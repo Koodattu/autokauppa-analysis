@@ -23,7 +23,7 @@ export function ResearchHistory({ primary, comparison, params }: {
 
   return <section className="analysis-chapter" id="research-trend">
     <h2>{comparison ? "Compare price histories" : "Prices over observed time"}</h2>
-    <p>Median prices use each group’s vehicle attributes stored at that time. A changing mix of cars can change the median. Missing periods are left as gaps. Observed-sold listing prices are not confirmed transactions.</p>
+    <p>Each period uses its last complete collections. A different mix of cars can shift the median. Gaps indicate missing prices. Sale prices are unknown.</p>
     {comparison && <p className="research-note">Both charts use the same euro scale. Each keeps its own observation dates and interval; the horizontal positions may represent different dates.</p>}
     <div className={comparison ? "research-history-grid" : undefined}>
       {groups.map((series, index) => {
@@ -31,7 +31,10 @@ export function ResearchHistory({ primary, comparison, params }: {
         const title = comparison ? `${isComparison ? "Comparison" : "Primary"} group history` : "Price over observed time";
         const scope = selectedFilterLabels(isComparison ? comparisonParams(params) : params, "analytics").join(" · ");
         const interval = { day: "Daily", week: "Weekly", month: "Monthly" }[series.appliedFilters.interval];
+        const sparse = series.marketOverTime.some((point) =>
+          [point.askingPriceSampleSize, point.observedSoldPriceSampleSize].some((count) => count > 0 && count < 5));
         return <section key={index} id={isComparison ? "comparison-history" : "primary-history"} aria-label={title}>
+          {sparse && <p className="research-note">Some medians use fewer than five prices. Check the sample sizes before inferring a trend.</p>}
           <LazyHistoricalPriceChart data={series.marketOverTime} availability={series.appliedFilters.availability}
             title={title} context={`${scope}${scope ? " · " : ""}${interval} periods`} priceDomain={priceDomain} />
           {series.marketOverTime.length > 0 && <details className="chart-data"><summary>Explore a particular period</summary>
@@ -43,8 +46,8 @@ export function ResearchHistory({ primary, comparison, params }: {
               end.setUTCDate(end.getUTCDate() - 1);
               const from = query.from && query.from > point.bucket ? query.from : point.bucket;
               const to = query.to && query.to < end.toISOString().slice(0, 10) ? query.to : end.toISOString().slice(0, 10);
-              return <Link key={point.bucket} href={`${researchHref(params, { from, to, activity: undefined }, isComparison)}#${isComparison ? "comparison" : "primary"}-research`}>
-                {from} · {formatCurrency(query.availability === "sold" ? point.medianObservedSoldPriceEur : point.medianAskingPriceEur)}
+              return <Link prefetch={false} key={point.bucket} href={`${researchHref(params, { from, to, activity: undefined }, isComparison)}#${isComparison ? "comparison" : "primary"}-research`}>
+                {from}{query.availability !== "sold" && ` · Asking ${formatCurrency(point.medianAskingPriceEur)}`}{query.availability !== "current" && ` · Sold ad ${formatCurrency(point.medianObservedSoldPriceEur)}`}
               </Link>;
             })}</div>
           </details>}

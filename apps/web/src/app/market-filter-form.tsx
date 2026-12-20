@@ -26,7 +26,7 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
   const initialModel = single(params.model);
   const [selectedMake, setSelectedMake] = useState(initialMake);
   const [selectedModel, setSelectedModel] = useState(initialModel);
-  const [models, setModels] = useState(filters.models);
+  const [options, setOptions] = useState(filters);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState("");
   const [modelStatus, setModelStatus] = useState("");
@@ -62,22 +62,16 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
     setModelsError("");
     setModelStatus(make ? `Loading models for ${make}.` : "");
 
-    if (!make) {
-      setModels([]);
-      setModelsLoading(false);
-      return;
-    }
     if (make === initialMake) {
-      setModels(filters.models);
+      setOptions(filters);
       setModelsLoading(false);
-      setModelStatus(`${filters.models.length} models available for ${make}.`);
+      setModelStatus(make ? `${filters.models.length} models available for ${make}.` : "");
       return;
     }
 
-    setModels([]);
     setModelsLoading(true);
     try {
-      const query = new URLSearchParams({ make });
+      const query = new URLSearchParams(make ? { make } : {});
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_BASE_PATH ?? "/api"}/filters?${query.toString()}`,
         { signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]) },
@@ -87,12 +81,11 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
       }
       const metadata = (await response.json()) as FilterMetadata;
       if (modelRequest.current === request && !request.signal.aborted) {
-        setModels(metadata.models);
-        setModelStatus(`${metadata.models.length} models available for ${make}.`);
+        setOptions(metadata);
+        setModelStatus(make ? `${metadata.models.length} models available for ${make}.` : "");
       }
     } catch {
       if (modelRequest.current === request && !request.signal.aborted) {
-        setModels([]);
         const message = "Models couldn’t be loaded. Use the make as a whole or retry.";
         setModelsError(message);
         setModelStatus(message);
@@ -127,6 +120,8 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
           setInvalidFields(validation.fields);
           const firstInvalidField = event.currentTarget.elements.namedItem(validation.fields[0]);
           if (firstInvalidField instanceof HTMLElement) {
+            const group = firstInvalidField.closest("details");
+            if (group) group.open = true;
             firstInvalidField.focus();
           }
           return;
@@ -155,11 +150,6 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
       <div className="filter-surface-header">
         <div>
           <h2>{comparisonBase !== undefined ? "Comparison group and period" : variant === "analytics" ? "Choose the cars to study" : "Narrow the listings"}</h2>
-          <p>
-            {variant === "analytics"
-              ? "Choose model year, mileage and features. Dates below select when prices were observed."
-              : "Use the same market scope as the analysis, then sort the evidence."}
-          </p>
         </div>
         {selectedCount > 0 ? (
           <Link className="filter-reset" href={resetHref}>
@@ -196,14 +186,14 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
           <select
             name="model"
             value={selectedModel}
-            disabled={!selectedMake || modelsLoading}
+            disabled={!selectedMake || modelsLoading || Boolean(modelsError)}
             aria-busy={modelsLoading}
             onChange={(event) => setSelectedModel(event.target.value)}
           >
             <option value="">
-              {modelsLoading ? "Loading models…" : selectedMake ? "All models" : "Choose a make first"}
+              {modelsLoading ? "Loading…" : selectedMake ? "All models" : "Pick make"}
             </option>
-            {models.map((model) => (
+            {!modelsLoading && !modelsError && options.models.map((model) => (
               <option key={model} value={model}>
                 {model}
               </option>
@@ -215,8 +205,8 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
             name="modelYear"
             type="number"
             inputMode="numeric"
-            min={filters.yearRange.min ?? 1886}
-            max={filters.yearRange.max ?? 2100}
+            min={options.yearRange.min ?? 1886}
+            max={options.yearRange.max ?? 2100}
             defaultValue={single(params.modelYear)}
             placeholder="Any year"
             {...validationProps("modelYear")}
@@ -255,21 +245,24 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
         </p>
       ) : null}
 
-      {variant === "analytics" && <fieldset className="research-window">
-        <legend>Observation dates</legend>
-        <p>Leave dates empty for the latest stored listings. A historical window uses its last complete collections, not an average over the whole window.</p>
-        <div className="filter-group-grid">
-          <FilterField label="Observed from"><input name="from" type="date" defaultValue={single(params.from)} {...validationProps("from")} /></FilterField>
-          <FilterField label="Observed to"><input name="to" type="date" defaultValue={single(params.to)} {...validationProps("to")} /></FilterField>
-          <FilterField label="Time interval"><select name="interval" defaultValue={single(params.interval) || "week"}>
-            <option value="day">Day</option><option value="week">Week</option><option value="month">Month</option>
-          </select></FilterField>
-        </div>
-      </fieldset>}
+      {variant === "analytics" && <details className="date-filters" open={Boolean(params.from || params.to || params.interval)}>
+        <summary>Observation dates</summary>
+        <fieldset className="research-window">
+          <legend className="sr-only">Observation dates</legend>
+          <p>Leave dates empty for the latest stored listings. A historical window uses its last complete collections, not an average over the whole window.</p>
+          <div className="filter-group-grid">
+            <FilterField label="Observed from"><input name="from" type="date" defaultValue={single(params.from)} {...validationProps("from")} /></FilterField>
+            <FilterField label="Observed to"><input name="to" type="date" defaultValue={single(params.to)} {...validationProps("to")} /></FilterField>
+            <FilterField label="Time interval"><select name="interval" defaultValue={single(params.interval) || "week"}>
+              <option value="day">Day</option><option value="week">Week</option><option value="month">Month</option>
+            </select></FilterField>
+          </div>
+        </fieldset>
+      </details>}
 
       <details className="advanced-filters" open={advancedCount > 0}>
         <summary>
-          <span>More ways to narrow</span>
+          <span>Price, mileage and more</span>
           {advancedCount > 0 ? <span className="filter-count">{advancedCount}</span> : null}
         </summary>
         <div className="advanced-filter-groups">
@@ -282,8 +275,8 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
                   name="modelYearFrom"
                   type="number"
                   inputMode="numeric"
-                  min={filters.yearRange.min ?? 1886}
-                  max={filters.yearRange.max ?? 2100}
+                  min={options.yearRange.min ?? 1886}
+                  max={options.yearRange.max ?? 2100}
                   defaultValue={single(params.modelYearFrom)}
                   {...validationProps("modelYearFrom")}
                 />
@@ -293,8 +286,8 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
                   name="modelYearTo"
                   type="number"
                   inputMode="numeric"
-                  min={filters.yearRange.min ?? 1886}
-                  max={filters.yearRange.max ?? 2100}
+                  min={options.yearRange.min ?? 1886}
+                  max={options.yearRange.max ?? 2100}
                   defaultValue={single(params.modelYearTo)}
                   {...validationProps("modelYearTo")}
                 />
@@ -302,7 +295,7 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
               <FilterField label="Transmission">
                 <select name="transmission" defaultValue={single(params.transmission)}>
                   <option value="">Any transmission</option>
-                  {filters.transmissions.map((transmission) => (
+                  {options.transmissions.map((transmission) => (
                     <option key={transmission} value={transmission}>
                       {transmission}
                     </option>
@@ -318,7 +311,7 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
               <FilterField label="Fuel type">
                 <select name="fuelType" defaultValue={single(params.fuelType)}>
                   <option value="">Any fuel type</option>
-                  {filters.fuelTypes.map((fuelType) => (
+                  {options.fuelTypes.map((fuelType) => (
                     <option key={fuelType} value={fuelType}>
                       {fuelType}
                     </option>
@@ -397,8 +390,8 @@ export function MarketFilterForm({ action, filters, params, variant, comparisonB
         </div>
       </details>
       <div className="filter-actions">
-        <button type="submit" disabled={isPending}>{isPending ? "Updating…" : variant === "analytics" ? "Apply cars and dates" : "Show listings"}</button>
-        <span role="status" className="muted">{isPending ? "Updating the selected cars…" : variant === "analytics" ? "Model year describes the car; dates describe when it was observed." : ""}</span>
+        <button type="submit" disabled={isPending}>{isPending ? "Updating…" : variant === "analytics" ? "Research prices" : "Show listings"}</button>
+        <span role="status" className="muted">{isPending ? "Updating the selected cars…" : ""}</span>
       </div>
     </form>
   );

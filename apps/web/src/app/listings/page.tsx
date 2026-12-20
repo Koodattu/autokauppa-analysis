@@ -36,7 +36,7 @@ type PageProps = {
 };
 
 export default async function ListingsPage({ searchParams }: PageProps) {
-  const params = { availability: "current", sort: "firstSeenDesc", ...await searchParams };
+  const params: PageSearchParams = { availability: "current", sort: "firstSeenDesc", ...await searchParams };
   const navigation = resolveListingNavigation(params);
   if (!navigation) {
     return <ListingsError error={new ApiError("Invalid Listing View", 400)} />;
@@ -48,6 +48,7 @@ export default async function ListingsPage({ searchParams }: PageProps) {
   }
 
   const { filters, listings } = result.data;
+  const vehicle = [singleSearchParam(params.make), singleSearchParam(params.model)].filter(Boolean).join(" ");
   if (listings.pagination.page > listings.pagination.totalPages) {
     redirect(navigation.pageHref(listings.pagination.totalPages));
   }
@@ -57,7 +58,7 @@ export default async function ListingsPage({ searchParams }: PageProps) {
       <SiteHeader active="listings" />
       <section className="page-heading compact-heading listing-results-heading">
         <div className="heading-copy">
-          <h1>Matching listings</h1>
+          <h1>{vehicle ? `${vehicle} listings` : "Listings"}</h1>
           <p className="heading-meta">
             {formatNumber(listings.pagination.totalItems)} results · observed through {formatDateTime(listings.coverage.lastRelevantCrawlAt)}
           </p>
@@ -70,22 +71,21 @@ export default async function ListingsPage({ searchParams }: PageProps) {
       <section className="listing-controls" aria-label="Search scope">
         <p className="listing-scope">{selectedFilterLabels({ ...params, sort: undefined }, "listings").join(" · ")}</p>
         <details className="listing-filter-editor" key={navigation.queryString}>
-          <summary>Change filters</summary>
+          <summary>Filters</summary>
           <MarketFilterForm action="/listings" filters={filters} params={params} variant="listings" resultAnchor="listing-results" />
         </details>
         <details className="listing-save">
           <summary>Save or share</summary>
           <SaveSearch href={navigation.pageHref(listings.pagination.page)} title="Car search" />
         </details>
+        <MarketCoverage coverage={listings.coverage} title="Coverage" compact />
       </section>
-
-      <MarketCoverage coverage={listings.coverage} title="Result coverage" compact />
 
       <section id="listing-results" className="table-wrap listing-results" aria-label="Listings">
         <div className="section-heading">
           <div className="listing-results-context">
             <h2>Page {listings.pagination.page} of {listings.pagination.totalPages}</h2>
-            <p>Prices shown on observed listings.</p>
+            {params.availability !== "current" && <p>Ads marked sold show the advertised price. The sale price is unknown.</p>}
           </div>
           <ResultSort key={navigation.queryString} href={navigation.pageHref(listings.pagination.page)} />
         </div>
@@ -103,72 +103,38 @@ export default async function ListingsPage({ searchParams }: PageProps) {
             </div>
           </div>
         ) : (
-          <>
-            <table className="listing-table">
-              <thead>
-                <tr>
-                  <th scope="col">Listing</th>
-                  <th scope="col">Price</th>
-                  <th scope="col">Mileage</th>
-                  <th scope="col">Features</th>
-                  <th scope="col">Availability</th>
-                  <th scope="col">Seller</th>
-                  <th scope="col">Save / compare</th>
-                </tr>
-              </thead>
-              <tbody>
-                {listings.items.map((listing) => (
-                  <tr key={listing.listingId}>
-                    <td>
-                      <ListingLink listing={listing} navigation={navigation} />
-                    </td>
-                    <td><ListingPrice listing={listing} /></td>
-                    <td>{formatKm(listing.mileageKm)}</td>
-                    <td>{[listing.fuelType, listing.transmission, listing.bodyType].filter(Boolean).join(" · ") || "Not recorded"}</td>
-                    <td>
-                      <span className={`status-badge status-${statusTone(listing.availability)}`}>
-                        {labelAvailability(listing.availability)}
-                      </span>
-                    </td>
-                    <td><ListingSeller listing={listing} /></td>
-                    <td><SaveCar id={listing.listingId} title={`${listing.make} ${listing.model} ${listing.yearModel}`} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="listing-cards">
+          <table className="listing-table">
+            <thead>
+              <tr>
+                <th scope="col">Listing</th>
+                <th scope="col">Price</th>
+                <th scope="col">Mileage</th>
+                <th scope="col">Features</th>
+                <th scope="col">Availability</th>
+                <th scope="col">Seller</th>
+                <th scope="col">Save / compare</th>
+              </tr>
+            </thead>
+            <tbody>
               {listings.items.map((listing) => (
-                <article className="listing-card" key={listing.listingId}>
-                  <div className="listing-card-heading">
+                <tr key={listing.listingId} id={`car-${listing.listingId}`} tabIndex={-1}>
+                  <td>
                     <ListingLink listing={listing} navigation={navigation} />
+                  </td>
+                  <td><ListingPrice listing={listing} /></td>
+                  <td>{formatKm(listing.mileageKm)}</td>
+                  <td>{[listing.fuelType, listing.transmission, listing.bodyType].filter(Boolean).join(" · ") || "Not recorded"}</td>
+                  <td>
                     <span className={`status-badge status-${statusTone(listing.availability)}`}>
                       {labelAvailability(listing.availability)}
                     </span>
-                  </div>
-                  <dl>
-                    <div>
-                      <dt>Price</dt>
-                      <dd><ListingPrice listing={listing} /></dd>
-                    </div>
-                    <div>
-                      <dt>Mileage</dt>
-                      <dd>{formatKm(listing.mileageKm)}</dd>
-                    </div>
-                    <div>
-                      <dt>Seller</dt>
-                      <dd><ListingSeller listing={listing} /></dd>
-                    </div>
-                    <div>
-                      <dt>Last observed</dt>
-                      <dd>{formatDateTime(listing.lastSeenAt)}</dd>
-                    </div>
-                  </dl>
-                  <p>{[listing.fuelType, listing.transmission, listing.bodyType].filter(Boolean).join(" · ") || "Features not recorded"}</p>
-                  <SaveCar id={listing.listingId} title={`${listing.make} ${listing.model} ${listing.yearModel}`} />
-                </article>
+                  </td>
+                  <td><ListingSeller listing={listing} /><small>Seen {formatDateTime(listing.lastSeenAt)}</small></td>
+                  <td><SaveCar id={listing.listingId} title={`${listing.make} ${listing.model} ${listing.yearModel}`} /></td>
+                </tr>
               ))}
-            </div>
-          </>
+            </tbody>
+          </table>
         )}
       </section>
 
@@ -186,7 +152,7 @@ function ListingLink({
 }) {
   const title = [listing.make, listing.model].filter(Boolean).join(" ") || "Unknown listing";
   return (
-    <Link className="listing-link" href={navigation.detailHref(listing.listingId)}>
+    <Link className="listing-link" prefetch={false} href={navigation.detailHref(listing.listingId, true)}>
       {listing.thumbnailUrl && isAllowedListingImageUrl(listing.thumbnailUrl) && <Image className="listing-thumbnail" src={listing.thumbnailUrl} alt="" width={100} height={68} unoptimized />}
       <strong>{title}</strong>
       <span>
@@ -200,13 +166,13 @@ function ListingPrice({ listing }: { listing: ListingTableItem }) {
   const qualifier = (listing.askingPriceEur ?? 0) > 0
     ? "Asking"
     : (listing.observedSoldPriceEur ?? 0) > 0
-      ? "Price shown on observed-sold listing"
+      ? "Shown when marked sold"
       : null;
   return (
     <span className="qualified-value">
       {formatListingPrice(listing.askingPriceEur ?? listing.observedSoldPriceEur)}
       {qualifier ? <small>{qualifier}</small> : null}
-      {listing.priceReductionEur ? <small className="price-reduction">Recorded reduction: {formatCurrency(listing.priceReductionEur)}</small> : null}
+      {listing.priceReductionEur ? <small className="price-reduction">Last cut {formatCurrency(listing.priceReductionEur)}</small> : null}
     </span>
   );
 }

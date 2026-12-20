@@ -41,10 +41,10 @@ export function SaveCar({ id, title }: { id: string; title: string }) {
   const shortlistFull = saved.shortlist.length >= MAX_SAVED_CARS && !bookmarked;
   return <span className="save-car"><button type="button" className="secondary-button" aria-label={bookmarked ? `Remove ${title} from saved cars` : `Save ${title}`} aria-pressed={bookmarked} disabled={shortlistFull}
     onClick={() => save({ ...saved, shortlist: bookmarked ? saved.shortlist.filter((car) => car.id !== id) : [...saved.shortlist, { id, title: title.slice(0, 200) }] })}>
-    {bookmarked ? "Saved · remove" : shortlistFull ? "Saved list full (20)" : "Save car"}
+    {bookmarked ? "Saved" : shortlistFull ? "Saved list full (20)" : "Save car"}
   </button><button type="button" className="secondary-button" aria-label={`Compare ${title}`} aria-pressed={selected} disabled={full}
     onClick={() => save({ ...saved, cars: selected ? saved.cars.filter((car) => car.id !== id) : [...saved.cars, { id, title: title.slice(0, 200) }] })}>
-    {selected ? "Selected · remove" : full ? "Comparison full (4)" : "Compare"}
+    {selected ? "Selected" : full ? "Comparison full (4)" : "Compare"}
   </button>{error && <span role="status">{error}</span>}</span>;
 }
 
@@ -62,7 +62,7 @@ export function ComparisonTray() {
   const alreadyComparing = isOpenSelection(pathname, params.get("ids"), saved.cars);
   return <aside className="comparison-tray" aria-label="Selected cars">
     <span>{saved.cars.length} / 4 cars selected</span>
-    {!alreadyComparing && <Link className="button-link" href={compareHref(saved.cars.map((car) => car.id))}>Compare selected cars</Link>}
+    {!alreadyComparing && <Link className="button-link" href={compareHref(saved.cars.map((car) => car.id))}>Compare cars</Link>}
     <button className="secondary-button" onClick={() => save({ ...saved, cars: [] })}>Clear selection</button>
     {error && <span role="status">{error}</span>}
   </aside>;

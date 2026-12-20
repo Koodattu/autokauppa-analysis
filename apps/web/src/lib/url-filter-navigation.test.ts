@@ -17,6 +17,10 @@ describe("URL Filter navigation", () => {
     expect(back.searchParams.get("availability")).toBe("all");
     expect(back.searchParams.get("sort")).toBe("lastSeenDesc");
     expect(back.hash).toBe("#listing-results");
+    const id = "00000000-0000-4000-8000-000000000001";
+    const row = new URL(navigation.detailHref(id, true), "https://example.test");
+    expect(safeListingsReturnHref(row.searchParams.get("returnTo")!)).toBe(back.pathname + back.search + "#car-" + id);
+    expect(safeListingsReturnHref("/listings?make=Toyota#car-unknown")).toBe("/listings");
   });
 
   it("projects an Analysis Query into request, metadata, and Listing View navigation", () => {

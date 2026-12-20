@@ -30,20 +30,61 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
     return <main className="shell public-shell"><SiteHeader active="overview" /><section className="panel"><h1>Market data is temporarily unavailable</h1><p>Try again shortly.</p><RetryButton /></section></main>;
   }
   const [overview, research, filters] = data;
-  return <main className="shell public-shell"><SiteHeader active="overview" />
-    <section className="page-heading"><div className="heading-copy"><span className="heading-context">Observed Finnish used-car market</span><h1>Understand car prices</h1><p>Explore what cars cost, how mileage and features affect asking prices, and how the observed market changes.</p></div><Link className="button-link" href="/analyze">Research prices</Link></section>
-    <section className="overview-metrics" aria-label="Dataset overview">
-      <Link href="/listings"><span>Current listings</span><strong>{formatNumber(overview.current)}</strong><small>Latest observed availability</small></Link>
-      <Link href="/analyze"><span>Median asking price</span><strong>{formatCurrency(overview.median)}</strong><small>Middle 50%: {formatCurrency(overview.p25)}–{formatCurrency(overview.p75)}</small></Link>
-      <Link href="/listings?availability=current&sort=firstSeenDesc&activity=firstObserved"><span>First observed in 7 days</span><strong>{formatNumber(overview.firstObserved)}</strong><small>Current listings discovered by this dataset</small></Link>
-      <Link href="/listings?availability=current&sort=priceReductionDesc&activity=priceReduced"><span>Recorded reductions in 7 days</span><strong>{formatNumber(overview.reduced)}</strong><small>Current cars with recorded asking-price reductions</small></Link>
+  const peak = Math.max(1, ...research.priceBands.map(({ count }) => count));
+  return <main className="shell public-shell">
+    <SiteHeader active="overview" />
+    <section className="market-start">
+      <div>
+        <h1>Used car prices in Finland</h1>
+        <p>Asking prices on Nettiauto<span>Last observed {formatDate(overview.updatedAt)}</span></p>
+      </div>
+      <ListingLookupForm />
     </section>
-    <p className="overview-freshness">Current data last observed {formatDate(overview.updatedAt)}. Activity window: {formatDate(overview.activityFrom)}–{formatDate(overview.updatedAt)}. Newly discovered cars may include older advertisements or archive imports.</p>
-    <div className="research-actions"><Link href="/analyze?availability=current&fuelType=Electric">Explore electric cars</Link><Link href="/analyze?availability=current&transmission=Manual">Manual transmission prices</Link><Link href="/listings?availability=current&priceMax=15000">Browse under €15,000</Link></div>
-    <details className="panel overview-research-form"><summary>Choose a make, model, mileage or observation period</summary><MarketFilterForm action="/analyze" filters={filters} params={{ availability: "current" }} variant="analytics" /></details>
-    <div className="research-feature-grid"><section className="panel"><h2>Browse by budget</h2><p>Current priced listings. Select a range to see the cars.</p><ul className="feature-groups">{research.priceBands.map((band) => <li key={band.from}><Link href={`/listings?availability=current&priceMin=${band.from}${band.to === null ? "" : `&priceMax=${band.to - 1}`}`}>{formatPriceBand(band.from, band.to)}</Link><strong>{formatNumber(band.count)} cars</strong></li>)}</ul></section>
-    <section className="panel"><h2>Most listed models</h2><p>Current priced inventory, not a measure of demand or sales.</p><ul className="feature-groups">{research.models.map((model) => <li key={`${model.make}-${model.model}`}><Link href={`/analyze?${new URLSearchParams({ make: model.make, model: model.model, availability: "current" })}`}>{model.make} {model.model}</Link><strong>{formatCurrency(model.median)}</strong><small>{formatNumber(model.count)} prices · median asking</small></li>)}</ul></section>
-    <section className="panel"><h2>Check a listing</h2><p>Open an advertisement already collected here to inspect its price history and comparable cars.</p><ListingLookupForm /><h3>Explore earlier prices</h3><p>Collection history: {formatDate(overview.historyFrom)}–{formatDate(overview.historyTo)}.</p><p>{formatNumber(overview.archived)} observed-sold listings in the archive. These are not confirmed transactions.</p><Link href="/analyze">Choose cars and compare two periods</Link></section></div>
+    <div className="market-search">
+      <MarketFilterForm action="/analyze" filters={filters} params={{ availability: "current" }} variant="analytics" />
+    </div>
+    <section className="overview-metrics" aria-label="Market overview">
+      <Link href="/analyze"><span>Median asking price</span><strong>{formatCurrency(overview.median)}</strong>
+        <small>Middle 50% · <span>{formatCurrency(overview.p25)}</span> to <span>{formatCurrency(overview.p75)}</span></small></Link>
+      <Link href="/listings"><span>Current listings</span><strong>{formatNumber(overview.current)}</strong>
+        <small>Browse listings</small></Link>
+      <Link href="/listings?availability=current&sort=priceReductionDesc&activity=priceReduced">
+        <span>Price cuts in 7 days</span><strong>{formatNumber(overview.reduced)}</strong><small>Current listings with a cut</small></Link>
+      <Link href="/listings?availability=current&sort=firstSeenDesc&activity=firstObserved">
+        <span>First seen in 7 days</span><strong>{formatNumber(overview.firstObserved)}</strong><small>Includes older ads first found here</small></Link>
+    </section>
+    <p className="overview-freshness">Activity from {formatDate(overview.activityFrom)} to {formatDate(overview.updatedAt)}. Coverage may be incomplete.</p>
+    <div className="market-breakdown">
+      <section className="panel">
+        <h2>Browse by budget</h2>
+        <p>{formatNumber(research.summary.count)} current listings with an asking price</p>
+        <div className="distribution-bars">{research.priceBands.map((band) =>
+          <Link prefetch={false} key={band.from} href={`/listings?availability=current&priceMin=${band.from}${band.to === null ? "" : `&priceMax=${band.to - 1}`}`}>
+            <span>{formatPriceBand(band.from, band.to)}</span>
+            <span className="distribution-track"><span style={{ width: `${band.count / peak * 100}%` }} /></span>
+            <strong>{formatNumber(band.count)}</strong>
+          </Link>)}
+        </div>
+        <div className="research-actions">
+          <Link href="/analyze?availability=current&fuelType=Electric">Electric cars</Link>
+          <Link href="/analyze?availability=current&transmission=Manual">Manual cars</Link>
+          <Link href="/listings?availability=current&priceMax=15000">Up to €15,000</Link>
+        </div>
+      </section>
+      <section className="panel"><h2>Most listed models</h2>
+        <p>Current asking prices</p>
+        {research.models.length ? <table className="model-prices">
+          <thead><tr><th scope="col">Model</th><th scope="col">Prices</th><th scope="col">Median</th></tr></thead>
+          <tbody>{research.models.map((model) => <tr key={`${model.make}-${model.model}`}>
+            <td><Link prefetch={false} href={`/analyze?${new URLSearchParams({ make: model.make, model: model.model, availability: "current" })}`}>{model.make} {model.model}</Link></td>
+            <td>{formatNumber(model.count)}{model.count < 5 && <small>Small sample</small>}</td>
+            <td>{formatCurrency(model.median)}</td>
+          </tr>)}</tbody>
+        </table> : <p>No models with recorded prices.</p>}
+      </section>
+    </div>
+    <p className="market-archive"><Link href="/analyze#research-trend">Price history</Link> · {formatDate(overview.historyFrom)} to {formatDate(overview.historyTo)}.
+      {" "}<Link href="/listings?availability=sold">{formatNumber(overview.archived)} listings marked sold</Link>. Actual sale prices are unknown.</p>
     <Suspense fallback={<p role="status">Loading saved cars and research…</p>}><SavedWorkspace /></Suspense>
   </main>;
 }
