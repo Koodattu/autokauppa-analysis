@@ -3,6 +3,21 @@ import type postgres from "postgres";
 type Sql = postgres.Sql<Record<string, unknown>>;
 type Tx = postgres.TransactionSql<Record<string, unknown>>;
 
+// For selective histories, keep the listing predicate inside both branches of
+// the sightings view. OFFSET 0 prevents PostgreSQL flattening this lookup into
+// a full scan of closed sightings for each candidate when estimates are low.
+export function selectedSightingsSql(mode: "all" | "filtered" | "indexed") {
+  if (mode === "indexed") return `from matching_listings matching
+    cross join lateral (
+      select id, listing_id, crawl_run_id, seen_at, raw_listing_record_id
+      from all_listing_sightings where listing_id = matching.listing_id offset 0
+    ) sighting
+    join selected_runs run on run.id = sighting.crawl_run_id`;
+  return `from selected_runs run
+    join all_listing_sightings sighting on sighting.crawl_run_id = run.id
+    ${mode === "filtered" ? "join matching_listings matching on matching.listing_id = sighting.listing_id" : ""}`;
+}
+
 // Both directions copy, compare all columns (including microseconds) and only
 // then remove the originals, inside a transaction holding the crawl run lock.
 async function move(tx: Tx, ids: string[], restore: boolean) {

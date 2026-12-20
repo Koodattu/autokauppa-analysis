@@ -280,9 +280,18 @@ describeDatabase("PostgreSQL product integration", () => {
     expect(before?.marketContext.comparableListings?.map(item => item.listingId)).toEqual(others.sort().slice(0, 6));
     const query = listingSearchQuerySchema.parse({ availability: "current", from: "2026-08-01", to: "2026-08-31" });
     const research = await getPriceResearch(sql, query);
+    const filtered = { ...query, make: "Toyota", model: "Corolla", fuelType: "Hybrid", interval: "month" as const };
+    const filteredResearch = await getPriceResearch(sql, filtered);
+    const history = await getAnalyticsTimeSeries(sql, filtered);
+    expect(filteredResearch.summary.count).toBe(9);
+    expect(history.marketOverTime[0]).toMatchObject({ askingPriceSampleSize: 9, medianAskingPriceEur: 10004 });
     expect(await moveSightingBatch(sql, false, 5)).toBe(5);
+    expect(await getAnalyticsTimeSeries(sql, filtered)).toEqual(history);
+    expect(await getPriceResearch(sql, filtered)).toEqual(filteredResearch);
     expect(await getPriceResearch(sql, query)).toEqual(research);
     expect(await moveSightingBatch(sql, false)).toBe(4);
+    expect(await getAnalyticsTimeSeries(sql, filtered)).toEqual(history);
+    expect(await getPriceResearch(sql, filtered)).toEqual(filteredResearch);
     expect(await packDetailBatch(sql)).toMatchObject({ done: true, packed: 1 });
     expect(await packDetailBatch(sql)).toMatchObject({ done: true, packed: 0 });
     expect(await getPriceResearch(sql, query)).toEqual(research);

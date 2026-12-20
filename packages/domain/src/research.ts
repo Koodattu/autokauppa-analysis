@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { selectedSightingsSql } from "./closed-sightings";
 import { researchResponseSchema, datasetOverviewResponseSchema, type ListingSearchQuery } from "@nettiauto/schemas";
 import { buildCompletedRunTimeWhere, buildFilterWhere, hasSnapshotFilters } from "./product";
 import { categorySql } from "./vehicle-categories";
@@ -43,8 +44,7 @@ export async function getPriceResearch(sql: Sql, query: ListingSearchQuery) {
         "select * from crawl_runs where false"}
     ), selected_sightings as (
       select distinct on (sighting.listing_id) sighting.listing_id, sighting.seen_at, sighting.raw_listing_record_id
-      from selected_runs run join all_listing_sightings sighting on sighting.crawl_run_id = run.id
-      ${candidates ? "join matching_listings matching on matching.listing_id = sighting.listing_id" : ""}
+      ${selectedSightingsSql(!candidates ? "all" : query.make && query.model ? "indexed" : "filtered")}
       order by sighting.listing_id, sighting.seen_at desc, sighting.id desc
     ), snapshots as (
       ${historical ? `select snapshot.*, snapshot.availability as research_availability,

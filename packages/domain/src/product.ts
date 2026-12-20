@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { selectedSightingsSql } from "./closed-sightings";
 import { categorySql, normalizeVehicleCategory } from "./vehicle-categories";
 import { readPublicGallery } from "./gallery-storage";
 import { readLegacyPublicImages } from "./storage";
@@ -1030,9 +1031,7 @@ async function getMarketOverTime(sql: Sql, filters: ListingFiltersQuery): Promis
           run.crawl_kind,
           sighting.listing_id,
           max(sighting.seen_at) as seen_at
-        from selected_runs run
-        join all_listing_sightings sighting on sighting.crawl_run_id = run.id
-        ${restrictListings ? "join matching_listings matching on matching.listing_id = sighting.listing_id" : ""}
+        ${selectedSightingsSql(restrictListings ? "indexed" : "all")}
         group by run.bucket_start, run.crawl_kind, sighting.listing_id
       ),
       snapshot_periods as not materialized (
