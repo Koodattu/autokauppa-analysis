@@ -10,7 +10,7 @@ export default function MethodologyPage() {
   return (
     <main className="shell public-shell">
       <SiteHeader active="methodology" />
-      <section className="page-heading compact-heading"><h1>Data guide</h1></section>
+      <section className="page-heading"><h1>Data guide</h1></section>
       <article className="panel methodology-content">
         <section>
           <h2 id="sold">What do the two sold lines mean?</h2>

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { CarPhoto } from "../car-photo";
+import { CarTable } from "../car-table";
 import { redirect } from "next/navigation";
-import { SaveCar, SaveSearch } from "../saved-workspace";
+import { SaveSearch } from "../saved-workspace";
 import { RetryButton } from "../retry-button";
 import {
   ApiError,
@@ -9,16 +9,8 @@ import {
   getListings,
   type FilterMetadata,
   type ListingSearchResponse,
-  type ListingTableItem,
 } from "@/lib/server-api";
-import {
-  formatCurrency,
-  formatListingPrice,
-  formatDateTime,
-  formatKm,
-  formatNumber,
-  labelAvailability,
-} from "@/lib/format";
+import { formatDateTime, formatNumber } from "@/lib/format";
 import { MarketFilterForm, type PageSearchParams } from "../market-filter-form";
 import { MarketCoverage } from "../market-coverage";
 import { SiteHeader } from "../site-header";
@@ -54,128 +46,54 @@ export default async function ListingsPage({ searchParams }: PageProps) {
   return (
     <main className="shell public-shell">
       <SiteHeader active="listings" />
-      <section className="page-heading compact-heading listing-results-heading">
-        <div className="heading-copy">
-          <h1>{vehicle ? `${vehicle} listings` : "Listings"}</h1>
-          <p className="heading-meta">
-            {formatNumber(listings.pagination.totalItems)} results · observed through {formatDateTime(listings.coverage.lastRelevantCrawlAt)}
-          </p>
+      <section className="page-heading">
+        <h1>{vehicle ? `${vehicle} listings` : "Listings"}</h1>
+        <div className="heading-actions">
+          <Link className="button-link secondary-button" href={navigation.analyticsHref}>
+            Price history
+          </Link>
+          <SaveSearch href={navigation.pageHref(listings.pagination.page)} title={vehicle || "Car search"} />
         </div>
-        <Link className="button-link secondary-button" href={navigation.analyticsHref}>
-          Price history
-        </Link>
       </section>
 
-      <MarketFilterForm key={navigation.queryString} action="/listings" filters={filters} params={params} variant="listings" resultAnchor="listing-results" />
-      <section className="listing-controls" aria-label="Search scope">
-        <SaveSearch href={navigation.pageHref(listings.pagination.page)} title={vehicle || "Car search"} />
-        <MarketCoverage coverage={listings.coverage} title="Coverage" compact />
-      </section>
+      <MarketFilterForm key={navigation.queryString} action="/listings" filters={filters} params={params} variant="listings" />
 
-      <section id="listing-results" className="table-wrap listing-results" aria-label="Listings">
-        <div className="section-heading">
-          <div className="listing-results-context">
-            <h2>Page {listings.pagination.page} of {listings.pagination.totalPages}</h2>
-            {params.availability !== "current" && <p>Ads marked sold show the advertised price. The sale price is unknown.</p>}
+      <section id="listing-results" className="panel results" aria-label="Listings">
+        <div className="results-heading">
+          <div>
+            <h2>{formatNumber(listings.pagination.totalItems)} {listings.pagination.totalItems === 1 ? "listing" : "listings"}</h2>
+            <p>Observed through {formatDateTime(listings.coverage.lastRelevantCrawlAt)}</p>
           </div>
-          <ResultSort key={navigation.queryString} href={navigation.pageHref(listings.pagination.page)} />
+          <ResultSort href={navigation.pageHref(listings.pagination.page)} />
         </div>
+        <MarketCoverage coverage={listings.coverage} />
+        {params.availability !== "current" && <p className="muted">Sold listings show the advertised price. The sale price is unknown.</p>}
         {listings.items.length === 0 ? (
           <div className="empty-state">
             <h2>No matching listings</h2>
-            <p>Widen the year, price, or mileage range to bring more evidence into view.</p>
+            <p>Widen the year, price, or mileage range.</p>
             <div className="empty-actions">
               <Link className="button-link" href={`/listings?sort=${encodeURIComponent(singleSearchParam(params.sort))}#listing-results`}>
                 Reset filters
               </Link>
               <Link className="button-link secondary-button" href={navigation.analyticsHref}>
-                Return to analysis
+                Price history
               </Link>
             </div>
           </div>
         ) : (
-          <table className="listing-table">
-            <thead>
-              <tr>
-                <th scope="col">Listing</th>
-                <th scope="col">Price</th>
-                <th scope="col">Mileage</th>
-                <th scope="col">Features</th>
-                <th scope="col">Availability</th>
-                <th scope="col">Seller</th>
-                <th scope="col">Save / compare</th>
-              </tr>
-            </thead>
-            <tbody>
-              {listings.items.map((listing, index) => (
-                <tr key={listing.listingId} id={`car-${listing.listingId}`} tabIndex={-1}>
-                  <td>
-                    <ListingLink eager={index === 0} listing={listing} navigation={navigation} />
-                  </td>
-                  <td><ListingPrice listing={listing} /></td>
-                  <td>{formatKm(listing.mileageKm)}</td>
-                  <td>{[listing.fuelType, listing.transmission, listing.bodyType].filter(Boolean).join(" · ") || "Not recorded"}</td>
-                  <td>
-                    <span className={`status-badge status-${statusTone(listing.availability)}`}>
-                      {labelAvailability(listing.availability)}
-                    </span>
-                  </td>
-                  <td><ListingSeller listing={listing} /><small>Seen {formatDateTime(listing.lastSeenAt)}</small></td>
-                  <td><SaveCar id={listing.listingId} title={`${listing.make} ${listing.model} ${listing.yearModel}`} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <CarTable
+            cars={listings.items}
+            hrefFor={(id) => navigation.detailHref(id, true)}
+            label="Matching listings"
+            mixedPrices={params.availability === "all"}
+            rowTargets
+          />
         )}
       </section>
 
       <Pagination listings={listings} navigation={navigation} />
     </main>
-  );
-}
-
-function ListingLink({
-  eager,
-  listing,
-  navigation,
-}: {
-  eager: boolean;
-  listing: ListingTableItem;
-  navigation: ListingNavigation;
-}) {
-  const title = [listing.make, listing.model].filter(Boolean).join(" ") || "Unknown listing";
-  return (
-    <Link className="listing-link" prefetch={false} href={navigation.detailHref(listing.listingId, true)}>
-      <CarPhoto eager={eager} src={listing.thumbnailUrl} />
-      <strong>{title}</strong>
-      <span>
-        {listing.yearModel ?? "Year unknown"}{listing.location ? ` · ${listing.location}` : ""}
-      </span>
-    </Link>
-  );
-}
-
-function ListingPrice({ listing }: { listing: ListingTableItem }) {
-  const qualifier = (listing.askingPriceEur ?? 0) > 0
-    ? "Asking"
-    : (listing.observedSoldPriceEur ?? 0) > 0
-      ? "Shown when marked sold"
-      : null;
-  return (
-    <span className="qualified-value">
-      {formatListingPrice(listing.askingPriceEur ?? listing.observedSoldPriceEur)}
-      {qualifier ? <small>{qualifier}</small> : null}
-      {listing.priceReductionEur ? <small className="price-reduction">Last cut {formatCurrency(listing.priceReductionEur)}</small> : null}
-    </span>
-  );
-}
-
-function ListingSeller({ listing }: { listing: ListingTableItem }) {
-  return (
-    <span className="qualified-value">
-      {listing.seller ?? "–"}
-      {listing.sellerType ? <small>{listing.sellerType}</small> : null}
-    </span>
   );
 }
 
@@ -249,14 +167,4 @@ function ListingsError({ error }: { error: unknown }) {
       </section>
     </main>
   );
-}
-
-function statusTone(availability: string) {
-  if (availability === "sold") {
-    return "warning";
-  }
-  if (availability === "active" || availability === "current") {
-    return "default";
-  }
-  return "neutral";
 }

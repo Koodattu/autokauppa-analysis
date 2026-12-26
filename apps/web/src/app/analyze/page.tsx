@@ -105,45 +105,32 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
     <main className="shell public-shell">
       <SiteHeader active="analyze" />
       <section className="page-heading">
-        <div className="heading-copy">
-          <h1>{title}</h1>
-        </div>
-      </section>
-      <div className="research-toolbar">
-        <nav aria-label="Research sections">
-          <a href="#research-trend">Price history</a>
-          <a href="#research-exploration">Price factors</a>
-          <a href="#research-evidence">Listings</a>
-        </nav>
-        <div className="research-links">
+        <h1>{title}</h1>
+        <div className="heading-actions research-links">
           {research.mode === "current" && (
-            <Link href={`/listings?${formatPageFilters({ ...primary.query, page: 1 })}`}>Browse listings</Link>
+            <Link
+              className="button-link secondary-button"
+              href={`/listings?${formatPageFilters({ ...primary.query, page: 1 })}`}
+            >
+              Browse listings
+            </Link>
           )}
           {!compared && (
             <Link className="button-link secondary-button" href={`${cloneComparisonHref(params)}#comparison-research`}>
               Compare cars or dates
             </Link>
           )}
+          <SaveSearch href={researchHref(params, { page: primary.query.page })} title={`${title} price research`} />
         </div>
-      </div>
+      </section>
       {!compared && (
-        <>
-          <MarketFilterForm
-            key={query}
-            action="/analyze"
-            variant="analytics"
-            filters={filters}
-            params={params}
-            resultAnchor="primary-research"
-          />
-          <ResearchHistory primary={series} comparison={comparedSeries} params={params} />
-        </>
+        <MarketFilterForm key={query} action="/analyze" variant="analytics" filters={filters} params={params} />
       )}
       <div className={compared ? "period-comparison" : ""}>
         <ResearchSummary
           data={research}
           params={params}
-          id={compared ? "primary-research" : "price-summary"}
+          id="primary-research"
           title={compared ? "Primary group" : research.mode === "current" ? "Latest listings" : "Selected period"}
         >
           {compared && (
@@ -186,17 +173,14 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
           <small>
             {sameVehicleFilters ? "Same filters" : "Different filters"} · The cars in each group can differ.
           </small>
-          <div className="research-actions">
+          <div className="heading-actions">
             <Link href={swapResearchHref(params)}>Swap groups</Link>
             <Link href={researchHref(clearComparison, { page: primary.query.page })}>Remove comparison</Link>
             <a href="#comparison-evidence">Comparison listings</a>
           </div>
         </section>
       )}
-      {compared && <ResearchHistory primary={series} comparison={comparedSeries} params={params} />}
-      <div className="research-save">
-        <SaveSearch href={researchHref(params, { page: primary.query.page })} title={`${title} price research`} />
-      </div>
+      <ResearchHistory primary={series} comparison={comparedSeries} params={params} />
       {(primary.query.priceMin !== undefined || primary.query.priceMax !== undefined) && (
         <p className="research-note">
           A price filter changes the reference distribution.{" "}

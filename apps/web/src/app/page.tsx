@@ -11,6 +11,7 @@ import {
 import { formatCurrency, formatDate, formatNumber, formatPriceBand } from "@/lib/format";
 import { SiteHeader } from "./site-header";
 import { HomeSearch } from "./home-search";
+import { ListingLookupForm } from "./listing-lookup-form";
 import { ResearchHistory } from "./analyze/research-history";
 import type { PageSearchParams } from "./market-filter-form";
 
@@ -49,54 +50,104 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
   return (
     <main className="shell public-shell">
       <SiteHeader active="overview" />
-      <section className="market-start">
+      <section className="page-heading">
         <h1>Used car prices in Finland</h1>
         <p>Last seen {formatDate(overview.updatedAt)}</p>
       </section>
-      <HomeSearch filters={filters} />
+      <div className="home-tasks">
+        <section className="panel">
+          <h2>Find prices by model</h2>
+          <HomeSearch filters={filters} />
+        </section>
+        <section className="panel">
+          <h2>Check a listing’s price</h2>
+          <ListingLookupForm />
+        </section>
+      </div>
       <div className="market-pulse">
         <Suspense
           fallback={
-            <div className="chart-panel price-loading" role="status">
+            <div className="panel price-loading" role="status">
               Loading price history…
             </div>
           }
         >
           <MarketHistory />
         </Suspense>
-        <aside className="pulse-side">
+        <aside className="panel market-facts" aria-label="Market overview">
           <h2>Current listings</h2>
-          <div className="panel">
-            <Link href="/listings">
-              <span>Cars for sale</span>
-              <strong>{formatNumber(overview.current)}</strong>
-            </Link>
-            <Link href="/analyze?availability=current">
-              <span>Median asking price</span>
-              <strong>{formatCurrency(overview.median)}</strong>
-            </Link>
-            <div className="middle-range">
-              <span>Middle 50%</span>
-              <b>
-                {formatCurrency(overview.p25)} – {formatCurrency(overview.p75)}
-              </b>
+          <dl>
+            <div className="lead-fact">
+              <dt>Median asking price</dt>
+              <dd><Link href="/analyze?availability=current">{formatCurrency(overview.median)}</Link></dd>
             </div>
-            <h3>Last 7 days</h3>
-            <Link href="/listings?availability=current&sort=priceReductionDesc&activity=priceReduced">
-              <span>Price cuts</span>
-              <strong>{formatNumber(overview.reduced)}</strong>
-            </Link>
-            <Link href="/listings?availability=current&sort=firstSeenDesc&activity=firstObserved">
-              <span>First seen</span>
-              <strong>{formatNumber(overview.firstObserved)}</strong>
-            </Link>
-            <small>
-              {formatDate(overview.activityFrom)} – {formatDate(overview.updatedAt)} · Coverage may be incomplete.
-            </small>
-          </div>
+            <div>
+              <dt>Middle 50%</dt>
+              <dd>{formatCurrency(overview.p25)}–{formatCurrency(overview.p75)}</dd>
+            </div>
+            <div>
+              <dt>Cars for sale</dt>
+              <dd><Link href="/listings">{formatNumber(overview.current)}</Link></dd>
+            </div>
+          </dl>
+          <h3>Last 7 days</h3>
+          <dl>
+            <div>
+              <dt>Price cuts</dt>
+              <dd><Link href="/listings?availability=current&sort=priceReductionDesc&activity=priceReduced">{formatNumber(overview.reduced)}</Link></dd>
+            </div>
+            <div>
+              <dt>First seen</dt>
+              <dd><Link href="/listings?availability=current&sort=firstSeenDesc&activity=firstObserved">{formatNumber(overview.firstObserved)}</Link></dd>
+            </div>
+          </dl>
+          <h3>Since {formatDate(overview.historyFrom)}</h3>
+          <dl>
+            <div>
+              <dt>Marked sold</dt>
+              <dd><Link href="/listings?availability=sold">{formatNumber(overview.archived)}</Link></dd>
+            </div>
+          </dl>
+          <small>Coverage may be incomplete.</small>
         </aside>
       </div>
       <div className="market-breakdown">
+        <section className="panel">
+          <h2>Most listed models</h2>
+          <p>Current asking prices</p>
+          {research.models.length ? (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Model</th>
+                  <th scope="col" className="number">Prices</th>
+                  <th scope="col" className="number">Median</th>
+                </tr>
+              </thead>
+              <tbody>
+                {research.models.map((model) => (
+                  <tr key={`${model.make}-${model.model}`}>
+                    <td>
+                      <Link
+                        prefetch={false}
+                        href={`/analyze?${new URLSearchParams({ make: model.make, model: model.model, availability: "all" })}`}
+                      >
+                        {model.make} {model.model}
+                      </Link>
+                    </td>
+                    <td className="number">
+                      {formatNumber(model.count)}
+                      {model.count < 5 && <small>Small sample</small>}
+                    </td>
+                    <td className="number"><strong>{formatCurrency(model.median)}</strong></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p>No models with recorded prices.</p>
+          )}
+        </section>
         <section className="panel">
           <h2>Browse by budget</h2>
           <p>{formatNumber(research.summary.count)} current listings with an asking price</p>
@@ -115,55 +166,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
               </Link>
             ))}
           </div>
-          <div className="research-actions">
-            <Link href="/analyze?availability=current&fuelType=Electric">Electric cars</Link>
-            <Link href="/analyze?availability=current&transmission=Manual">Manual cars</Link>
-            <Link href="/listings?availability=current&priceMax=15000">Up to €15,000</Link>
-          </div>
-        </section>
-        <section className="panel">
-          <h2>Most listed models</h2>
-          <p>Current asking prices</p>
-          {research.models.length ? (
-            <table className="model-prices">
-              <thead>
-                <tr>
-                  <th scope="col">Model</th>
-                  <th scope="col">Prices</th>
-                  <th scope="col">Median</th>
-                </tr>
-              </thead>
-              <tbody>
-                {research.models.map((model) => (
-                  <tr key={`${model.make}-${model.model}`}>
-                    <td>
-                      <Link
-                        prefetch={false}
-                        href={`/analyze?${new URLSearchParams({ make: model.make, model: model.model, availability: "all" })}`}
-                      >
-                        {model.make} {model.model}
-                      </Link>
-                    </td>
-                    <td>
-                      {formatNumber(model.count)}
-                      {model.count < 5 && <small>Small sample</small>}
-                    </td>
-                    <td>{formatCurrency(model.median)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p>No models with recorded prices.</p>
-          )}
         </section>
       </div>
-      <p className="market-archive">
-        <Link href="/analyze#research-trend">Price history</Link> · {formatDate(overview.historyFrom)} to{" "}
-        {formatDate(overview.historyTo)}.{" "}
-        <Link href="/listings?availability=sold">{formatNumber(overview.archived)} listings marked sold</Link>. Actual
-        sale prices are unknown.
-      </p>
     </main>
   );
 }

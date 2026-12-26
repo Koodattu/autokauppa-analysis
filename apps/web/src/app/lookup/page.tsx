@@ -16,9 +16,9 @@ export default async function Lookup({ searchParams }: { searchParams: Promise<{
   if (found) redirect(`/listings/${found}`);
   const value = typeof listing === "string" ? listing : "";
   return <main className="shell public-shell"><SiteHeader /><section className="panel page-error">
-    <h1>{unavailable ? "Listing lookup is temporarily unavailable" : id ? "This listing has not been collected" : value ? "Check the listing address" : "Find a listing"}</h1>
-    {value && <p id="lookup-guidance">{unavailable ? "Your address is kept below. Try again shortly." : id ? "Try another listing, or research similar cars in the dataset." : "Use a Nettiauto URL or numeric ID."}</p>}
+    <h1>{unavailable ? "Listing lookup is temporarily unavailable" : id ? "This listing has not been collected" : value ? "Check the listing address" : "Check a listing’s price"}</h1>
+    {value && <p id="lookup-guidance">{unavailable ? "Your address is kept below. Try again shortly." : id ? "Try another listing, or research similar cars in the dataset." : "Use a Nettiauto link or numeric ID."}</p>}
     <ListingLookupForm value={value} invalid={Boolean(value) && !id} />
-    <Link href="/analyze">Research similar cars</Link>
+    {value && <Link href="/analyze">Research similar cars</Link>}
   </section></main>;
 }

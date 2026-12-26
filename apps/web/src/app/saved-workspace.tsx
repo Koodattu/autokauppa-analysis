@@ -34,18 +34,18 @@ function useSaved() {
   return { saved: parseSavedState(value), save, error };
 }
 
-export function SaveCar({ id, title }: { id: string; title: string }) {
+export function SaveCar({ id, title, compact = false }: { id: string; title: string; compact?: boolean }) {
   const { saved, save, error } = useSaved();
   const selected = saved.cars.some((car) => car.id === id);
   const bookmarked = saved.shortlist.some((car) => car.id === id);
   const full = saved.cars.length >= 4 && !selected;
   const shortlistFull = saved.shortlist.length >= MAX_SAVED_CARS && !bookmarked;
-  return <span className="save-car"><button type="button" className="secondary-button" aria-label={bookmarked ? `Remove ${title} from saved cars` : `Save ${title}`} aria-pressed={bookmarked} disabled={shortlistFull}
+  return <span className={compact ? "save-car compact" : "save-car"}><button type="button" className="secondary-button" aria-label={bookmarked ? `Remove ${title} from saved cars` : `Save ${title}`} title={compact ? (bookmarked ? "Saved" : "Save car") : undefined} aria-pressed={bookmarked} disabled={shortlistFull}
     onClick={() => save({ ...saved, shortlist: bookmarked ? saved.shortlist.filter((car) => car.id !== id) : [...saved.shortlist, { id, title: title.slice(0, 200) }] })}>
-    <Icon name="bookmark" />{bookmarked ? "Saved" : shortlistFull ? "Saved list full (20)" : "Save car"}
+    <Icon name="bookmark" /><span className={compact ? "sr-only" : undefined}>{bookmarked ? "Saved" : shortlistFull ? "Saved list full (20)" : "Save car"}</span>
   </button><button type="button" className="secondary-button" aria-label={`Compare ${title}`} aria-pressed={selected} disabled={full}
     onClick={() => save({ ...saved, cars: selected ? saved.cars.filter((car) => car.id !== id) : [...saved.cars, { id, title: title.slice(0, 200) }] })}>
-    <Icon name="compare" />{selected ? "Selected" : full ? "Comparison full (4)" : "Compare"}
+    <Icon name="compare" />{selected ? "Selected" : full ? (compact ? "Full (4)" : "Comparison full (4)") : "Compare"}
   </button>{error && <span role="status">{error}</span>}</span>;
 }
 
@@ -62,7 +62,7 @@ export function ComparisonTray() {
   if (!saved.cars.length) return null;
   const alreadyComparing = isOpenSelection(pathname, params.get("ids"), saved.cars);
   return <aside className="comparison-tray" aria-label="Selected cars">
-    <span>{saved.cars.length} / 4 cars selected</span>
+    <span>{saved.cars.length} / 4 selected</span>
     {!alreadyComparing && <Link className="button-link" href={compareHref(saved.cars.map((car) => car.id))}>Compare cars</Link>}
     <button className="secondary-button" onClick={() => save({ ...saved, cars: [] })}>Clear selection</button>
     {error && <span role="status">{error}</span>}
@@ -105,7 +105,7 @@ export function SaveSearch({ href, title }: { href: string; title: string }) {
       setSavedHref(null);
     }} /></label>
     <button className="secondary-button" disabled={full}><Icon name="bookmark" />{savedView ? "Update saved view" : full ? "Saved views full (12)" : "Save view"}</button>
-    {!full && <button className="name-view" type="button" aria-expanded={naming} onClick={() => setNaming(!naming)}>{naming ? "Hide name" : "Rename"}</button>}
+    {savedView && !full && <button className="name-view" type="button" aria-expanded={naming} onClick={() => setNaming(!naming)}>{naming ? "Hide name" : "Rename"}</button>}
     {full && <Link href="/compare">Manage saved views</Link>}
     <ShareLink href={href} /><span role="status">{error || (savedHref === href ? "Saved in this browser." : "")}</span>
   </form>;

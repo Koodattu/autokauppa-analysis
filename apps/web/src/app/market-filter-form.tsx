@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { flushSync } from "react-dom";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { analysisQueryUrlFilter, listingSearchUrlFilter } from "@nettiauto/schemas";
 import type { FilterMetadata } from "@/lib/api";
 import { formatPageFilters, singleSearchParam as single, type WebSearchParams } from "@/lib/url-filter-navigation";
+import { selectedFilterLabels } from "@/lib/market-scope";
 import { SearchPicker } from "./search-picker";
 import { Icon } from "./ui-icon";
 
@@ -69,7 +71,7 @@ export function MarketFilterForm({
     modelRequest.current = controller;
     return () => controller.abort();
   }, [restore, initialMake]);
-  const advancedCount = countAdvancedFilters(params);
+  const hiddenFilters = hiddenFilterLabels(params, variant);
   const selectedCount = countSelectedFilters(params, variant);
   const resetParams = new URLSearchParams(comparisonBase ?? "");
   if (action === "/listings" && single(params.sort)) resetParams.set("sort", single(params.sort));
@@ -83,7 +85,7 @@ export function MarketFilterForm({
   const resetHref = rememberSearch
     ? "/"
     : (resetParams.size ? `${action}?${resetParams}` : action) + (resultAnchor ? `#${resultAnchor}` : "");
-  const [expanded, setExpanded] = useState(advancedCount > 0);
+  const [expanded, setExpanded] = useState(false);
   const validationProps = (name: string) =>
     invalidFields.includes(name) || (name === "modelYear" && invalidFields.includes("modelYearFrom"))
       ? { "aria-invalid": true as const, "aria-describedby": `${formId}-validation` }
@@ -125,17 +127,30 @@ export function MarketFilterForm({
     }
   }
 
-  const moreFilters = (
-    <button
-      type="button"
-      className="secondary-button"
-      aria-expanded={expanded}
-      aria-controls={formId + "-extra"}
-      onClick={() => setExpanded(!expanded)}
-    >
-      <Icon name="filters" />
-      More filters{advancedCount ? " (" + advancedCount + ")" : ""}
-    </button>
+  const numberField = (name: string, label: string) => (
+    <FilterField label={label}>
+      <input
+        name={name}
+        type="number"
+        inputMode="numeric"
+        min="0"
+        placeholder="Any"
+        defaultValue={single(params[name])}
+        {...validationProps(name)}
+      />
+    </FilterField>
+  );
+  const availability = (
+    <FilterField label="Availability">
+      <select
+        name="availability"
+        defaultValue={single(params.availability) || (variant === "analytics" ? "all" : "current")}
+      >
+        <option value="all">Current + sold</option>
+        <option value="current">Current</option>
+        <option value="sold">Marked sold</option>
+      </select>
+    </FilterField>
   );
 
   return (
@@ -171,10 +186,8 @@ export function MarketFilterForm({
             validation.fields[0] === "modelYearFrom" ? "modelYear" : validation.fields[0],
           );
           if (firstInvalidField instanceof HTMLElement) {
-            if (firstInvalidField.closest(".extra-fields")) {
-              setExpanded(true);
-              requestAnimationFrame(() => firstInvalidField.focus());
-            } else firstInvalidField.focus();
+            if (firstInvalidField.closest(".extra-fields")) flushSync(() => setExpanded(true));
+            firstInvalidField.focus();
           }
           return;
         }
@@ -202,7 +215,7 @@ export function MarketFilterForm({
         startTransition(() => router.push(href + (resultAnchor ? `#${resultAnchor}` : "")));
       }}
     >
-      <div className={variant === "listings" ? "criteria listing-criteria" : "criteria"}>
+      <div className="criteria">
         <SearchPicker
           label="Make"
           name="make"
@@ -216,11 +229,11 @@ export function MarketFilterForm({
           name="model"
           value={selectedModel}
           choices={modelsLoading || modelsError ? [] : options.models}
-          placeholder={modelsLoading ? "Loading…" : selectedMake ? "All models" : "Model"}
+          placeholder={modelsLoading ? "Loading…" : selectedMake ? "All models" : "Choose a make first"}
           disabled={!selectedMake || modelsLoading || Boolean(modelsError)}
           onChange={setSelectedModel}
         />
-        <div className="year-pair">
+        <div className="field-pair">
           <FilterField label="Year from">
             <input
               name="modelYear"
@@ -246,22 +259,34 @@ export function MarketFilterForm({
             />
           </FilterField>
         </div>
-        <FilterField label="Listings">
-          <select
-            name="availability"
-            defaultValue={single(params.availability) || (variant === "analytics" ? "all" : "current")}
+        {variant === "listings" ? (
+          <>
+            <div className="field-pair">
+              {numberField("priceMin", "Min €")}
+              {numberField("priceMax", "Max €")}
+            </div>
+            {numberField("mileageMax", "Max km")}
+            <input type="hidden" name="sort" value={single(params.sort) || "firstSeenDesc"} />
+          </>
+        ) : (
+          availability
+        )}
+        <div className="form-actions">
+          <button type="submit" disabled={isPending}>
+            <Icon name={variant === "analytics" ? "chart" : "search"} />
+            {isPending ? "Updating…" : variant === "analytics" ? "Research prices" : "Show listings"}
+          </button>
+          <button
+            type="button"
+            className="secondary-button"
+            aria-expanded={expanded}
+            aria-controls={formId + "-extra"}
+            onClick={() => setExpanded(!expanded)}
           >
-            <option value="all">Current + sold</option>
-            <option value="current">Current</option>
-            <option value="sold">Marked sold</option>
-          </select>
-        </FilterField>
-        {variant === "listings" && <input type="hidden" name="sort" value={single(params.sort) || "firstSeenDesc"} />}
-        <button type="submit" disabled={isPending}>
-          <Icon name={variant === "analytics" ? "chart" : "search"} />
-          {isPending ? "Updating…" : variant === "analytics" ? "Research prices" : "Show listings"}
-        </button>
-        {variant === "listings" && moreFilters}
+            <Icon name="filters" />
+            More filters{hiddenFilters.length ? ` (${hiddenFilters.length})` : ""}
+          </button>
+        </div>
       </div>
       <div role="status" className={modelsError ? "filter-error" : "sr-only"}>
         {modelsError || modelStatus}
@@ -276,26 +301,11 @@ export function MarketFilterForm({
           {formError}
         </p>
       )}
-      <div className="filter-tools">
-        {variant === "analytics" && (
-          <>
-            <FilterField label="Observed from">
-              <input name="from" type="date" defaultValue={single(params.from)} {...validationProps("from")} />
-            </FilterField>
-            <FilterField label="Observed to">
-              <input name="to" type="date" defaultValue={single(params.to)} {...validationProps("to")} />
-            </FilterField>
-            <FilterField label="Interval">
-              <select name="interval" defaultValue={single(params.interval) || "week"}>
-                <option value="day">Daily</option>
-                <option value="week">Weekly</option>
-                <option value="month">Monthly</option>
-              </select>
-            </FilterField>
-          </>
-        )}
-        {variant === "analytics" && moreFilters}
-        {selectedCount > 0 && (
+      {selectedCount > 0 && (
+        <div className="applied-filters">
+          {hiddenFilters.map((label) => (
+            <span key={label}>{label}</span>
+          ))}
           <Link
             className="filter-reset"
             href={resetHref}
@@ -311,21 +321,19 @@ export function MarketFilterForm({
           >
             Reset {selectedCount} {selectedCount === 1 ? "filter" : "filters"}
           </Link>
-        )}
-      </div>
+        </div>
+      )}
       <div id={formId + "-extra"} className="extra-fields" hidden={!expanded}>
-        {(["priceMin", "priceMax", "mileageMin", "mileageMax"] as const).map((name, i) => (
-          <FilterField key={name} label={["Min price (€)", "Max price (€)", "Min km", "Max km"][i]}>
-            <input
-              name={name}
-              type="number"
-              inputMode="numeric"
-              min="0"
-              defaultValue={single(params[name])}
-              {...validationProps(name)}
-            />
-          </FilterField>
-        ))}
+        {variant === "listings" ? (
+          availability
+        ) : (
+          <>
+            {numberField("priceMin", "Min €")}
+            {numberField("priceMax", "Max €")}
+          </>
+        )}
+        {numberField("mileageMin", "Min km")}
+        {variant === "analytics" && numberField("mileageMax", "Max km")}
         {(
           [
             ["fuelType", "Fuel", options.fuelTypes],
@@ -353,6 +361,23 @@ export function MarketFilterForm({
             <option value="priceReduced">Price cut</option>
           </select>
         </FilterField>
+        {variant === "analytics" && (
+          <>
+            <FilterField label="Observed from">
+              <input name="from" type="date" defaultValue={single(params.from)} {...validationProps("from")} />
+            </FilterField>
+            <FilterField label="Observed to">
+              <input name="to" type="date" defaultValue={single(params.to)} {...validationProps("to")} />
+            </FilterField>
+            <FilterField label="Interval">
+              <select name="interval" defaultValue={single(params.interval) || "week"}>
+                <option value="day">Daily</option>
+                <option value="week">Weekly</option>
+                <option value="month">Monthly</option>
+              </select>
+            </FilterField>
+          </>
+        )}
       </div>
     </form>
   );
@@ -367,22 +392,18 @@ function FilterField({ label, children }: { label: string; children: React.React
   );
 }
 
-function countAdvancedFilters(params: PageSearchParams) {
-  const keys = [
-    "priceMin",
-    "priceMax",
-    "mileageMin",
-    "mileageMax",
-    "fuelType",
-    "transmission",
-    "bodyType",
-    "activity",
-    "sellerType",
-  ];
-  return keys.filter((key) => {
-    const value = single(params[key]);
-    return value && value !== "all" && value !== "week";
-  }).length;
+const PRIMARY_FILTERS: Record<MarketFilterFormProps["variant"], string[]> = {
+  analytics: ["make", "model", "modelYear", "modelYearFrom", "modelYearTo", "availability"],
+  listings: ["make", "model", "modelYear", "modelYearFrom", "modelYearTo", "priceMin", "priceMax", "mileageMax", "sort"],
+};
+const DEFAULT_FILTERS: Record<string, string> = { availability: "current", interval: "month" };
+
+/** Applied filters whose fields sit behind More filters, so a collapsed form still shows its scope. */
+function hiddenFilterLabels(params: PageSearchParams, variant: MarketFilterFormProps["variant"]) {
+  const hidden = Object.entries(params).filter(
+    ([key, value]) => !PRIMARY_FILTERS[variant].includes(key) && DEFAULT_FILTERS[key] !== value,
+  );
+  return selectedFilterLabels(Object.fromEntries(hidden), variant);
 }
 
 function countSelectedFilters(params: PageSearchParams, variant: MarketFilterFormProps["variant"]) {

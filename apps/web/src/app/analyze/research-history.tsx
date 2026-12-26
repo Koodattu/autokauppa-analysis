@@ -78,17 +78,16 @@ export function ResearchHistory({
       (p) => p.averageAskingPriceEur !== undefined && p.averageObservedSoldPriceEur !== undefined,
     ),
   );
-  const [stat, setStat] = useState(overview ? "Average" : "Median");
+  const [stat, setStat] = useState("Median");
   const average = hasMeans && stat === "Average";
   const [low, high] = extent(groups, average);
   return (
     <section id="research-trend" className="trend">
-      {!comparison && !overview && <span id="primary-research" className="trend-anchor" />}
       <div className="trend-heading">
         <h2>{overview ? "Monthly prices" : "Price history"}</h2>
         {hasMeans && (
           <div className="switcher" role="group" aria-label="Price statistic">
-            {["Average", "Median"].map((label) => (
+            {["Median", "Average"].map((label) => (
               <button key={label} type="button" aria-pressed={stat === label} onClick={() => setStat(label)}>
                 {label}
               </button>
@@ -169,7 +168,7 @@ function PriceSeries({
           {[filters.make, filters.model].filter(Boolean).join(" ") || "All makes"}
         </h3>
       )}
-      <div className={lanes.length === 3 ? "price-keys three-series" : "price-keys"}>
+      <div className="price-keys">
         {lines.map(({ lane, last, first, delta }) => (
           <div key={lane} className={lane}>
             <span>

@@ -1,4 +1,4 @@
-import { CarPhoto } from "../../car-photo";
+import { CarTable } from "../../car-table";
 import Link from "next/link";
 import { Fragment } from "react";
 import { notFound } from "next/navigation";
@@ -58,9 +58,9 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
   const details = data.vehicleDetails;
   const detailGroups = details ? vehicleDetailGroups(details) : [];
   const sourceUpdatedDate = details?.sourceUpdatedDate ?? data.listing.sourceUpdatedDate;
-  const hasHistoryChart = data.history.length >= 2 && data.history.some(
-    (row) => (row.askingPriceEur ?? 0) > 0 || (row.observedSoldPriceEur ?? 0) > 0 || row.mileageKm !== null,
-  );
+  const recordedPrices = data.history.map((row) => row.askingPriceEur ?? row.observedSoldPriceEur).filter((price) => (price ?? 0) > 0);
+  // An unchanged price is one sentence, not a flat line.
+  const priceChanged = new Set(recordedPrices).size > 1;
 
   return (
     <main className="shell public-shell">
@@ -70,43 +70,41 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
         <Link href={listingsHref}><span aria-hidden="true">‹ </span>{returnLabel}</Link>
       </nav>
 
-      <section className="listing-heading">
-        <div className="heading-copy">
-          <div className="heading-status">
-            <span className={`status-badge status-${statusTone(data.listing.availability)}`}>
-              {labelAvailability(data.listing.availability)}
-            </span>
-            <span>#{data.listing.sourceListingId}</span>
-          </div>
+      <section className="page-heading">
+        <div>
           <h1>{title}</h1>
-          <p className="heading-meta">
+          <p>
             {[data.listing.seller, data.listing.sellerType].filter(Boolean).join(" · ") || "Seller unknown"}
+            {" · "}Nettiauto #{data.listing.sourceListingId}
           </p>
         </div>
-        {data.listing.sourceAttribution.sourceUrl ? (
-          <a
-            className="button-link secondary-button"
-            href={data.listing.sourceAttribution.sourceUrl}
-            rel="nofollow noreferrer"
-            target="_blank"
-          >
-            Open on Nettiauto <span aria-hidden="true">↗</span>
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        ) : null}
+        <div className="heading-actions">
+          <SaveCar id={data.listing.listingId} title={title} />
+          {data.listing.sourceAttribution.sourceUrl ? (
+            <a
+              className="button-link"
+              href={data.listing.sourceAttribution.sourceUrl}
+              rel="nofollow noreferrer"
+              target="_blank"
+            >
+              Open on Nettiauto <span aria-hidden="true">↗</span>
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          ) : null}
+        </div>
       </section>
 
-      <nav className="detail-sections" aria-label="Listing sections">
-        <a href="#history">Price history</a>
-        <a href="#peers">Similar cars ({formatNumber(data.marketContext.sampleSize)})</a>
-        {detailGroups.length > 0 && <a href="#specs">Vehicle details</a>}
-      </nav>
       <div className="listing-hero">
         {data.imageMetadata.length > 0 && <ListingGallery images={data.imageMetadata} title={title} />}
         <aside className="listing-summary panel">
           <div className="listing-price">
-            <span>{data.listing.availability === "sold" ? "Price shown on sold ad" : "Asking price"}</span>
-            <strong>{formatListingPrice(data.listing.askingPriceEur ?? data.listing.observedSoldPriceEur)}</strong>
+            <span className="price-label">
+              {data.listing.availability === "sold" ? "Price shown on sold ad" : "Asking price"}
+              <span className={`status-badge status-${statusTone(data.listing.availability)}`}>
+                {labelAvailability(data.listing.availability)}
+              </span>
+            </span>
+            <strong className="price-value">{formatListingPrice(data.listing.askingPriceEur ?? data.listing.observedSoldPriceEur)}</strong>
             <PricePosition context={data.marketContext} price={data.listing.askingPriceEur ?? data.listing.observedSoldPriceEur} />
             {data.listing.availability === "sold" && <p>The actual sale price is unknown.</p>}
           </div>
@@ -118,25 +116,24 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
             <SummaryRow label="First observed" value={formatDateTime(data.listing.firstSeenAt)} />
             <SummaryRow label="Last observed" value={formatDateTime(data.listing.lastSeenAt)} />
           </dl>
-          <SaveCar id={data.listing.listingId} title={title} />
           {!data.imageMetadata.length && <small className="muted">No images observed</small>}
         </aside>
         <section className="panel history-panel" id="history">
-          <div className="panel-heading">
-            <div>
-              <h2>Price history</h2>
-              <p>Changes between observations may be missing.</p>
-            </div>
-            <span>{data.history.length === 500 ? "Latest " : ""}{formatNumber(data.history.length)} {data.history.length === 1 ? "observation" : "observations"}</span>
-          </div>
+          <h2>Price history</h2>
+          <p className="muted">
+            {data.history.length === 500 ? "Latest " : ""}{formatNumber(data.history.length)} {data.history.length === 1 ? "observation" : "observations"}
+            {" · "}{formatNumber(data.marketContext.observedDays)} {data.marketContext.observedDays === 1 ? "day" : "days"} from first to last
+            {" · "}{formatNumber(data.marketContext.recordedPriceChangeCount)} recorded price {data.marketContext.recordedPriceChangeCount === 1 ? "change" : "changes"}
+          </p>
           {data.history.length === 0 ? (
             <p className="muted">No history recorded.</p>
           ) : (
             <>
               <HistoryInsight history={data.history} />
-              {hasHistoryChart ? <LazyListingHistoryChart history={data.history} /> : null}
-              <details className="chart-data"><summary>View recorded observations</summary><div className="history-table-wrap" tabIndex={0} role="region" aria-label="Listing observations">
-                <table className="history-table">
+              {priceChanged && <LazyListingHistoryChart history={data.history} />}
+              <p className="muted">Changes between observations may be missing.</p>
+              <details className="disclosure"><summary>View recorded observations</summary><div className="table-scroll" tabIndex={0} role="region" aria-label="Listing observations">
+                <table className="data-table">
                   <thead>
                     <tr>
                       <th scope="col">Observed</th>
@@ -166,9 +163,9 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
       <MarketContext context={data.marketContext} returnTo={listingsHref} />
 
       {detailGroups.length > 0 ? (
-        <section id="specs" className="panel spec-workspace" aria-label="Vehicle details">
+        <section id="specs" className="panel spec-groups" aria-label="Vehicle details">
           {detailGroups.map((group) => (
-            <section className="spec-group" key={group.title}>
+            <section key={group.title}>
               <h2>{group.title}</h2>
               <dl className="details">
                 {group.rows.map((row) => (
@@ -184,7 +181,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
       ) : null}
 
       {details?.equipmentGroups?.length ? (
-        <section className="panel equipment-panel">
+        <section className="panel">
           <h2>Equipment</h2>
           <div className="equipment-groups">
             {details.equipmentGroups.map((group) => (
@@ -207,25 +204,6 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
           <p>{details.sellerNotes}</p>
         </section>
       ) : null}
-
-      <section className="panel source-panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Listing source</h2>
-
-          </div>
-        </div>
-        <dl className="details compact-details">
-          <dt>Source</dt>
-          <dd>{data.listing.sourceAttribution.source}</dd>
-          <dt>Source listing ID</dt>
-          <dd>{data.listing.sourceAttribution.sourceListingId}</dd>
-          <dt>Data basis</dt>
-          <dd>{data.listing.sourceAttribution.observedDataLabel}</dd>
-          <dt>Last observed</dt>
-          <dd>{formatDateTime(data.listing.lastSeenAt)}</dd>
-        </dl>
-      </section>
     </main>
   );
 }
@@ -238,26 +216,25 @@ function MarketContext({ context, returnTo }: { context: PublicListingDetailResp
       : "price";
   return (
     <section id="peers" className="panel market-context-panel" aria-labelledby="market-context-title">
-      <div className="panel-heading">
-        <div>
-          <h2 id="market-context-title">Comparable cars</h2>
-          <p>{context.cohortDescription}. Equipment and condition can vary.</p>
-        </div>
-        <span>{formatNumber(context.sampleSize)} comparable prices</span>
-      </div>
-      <dl className="market-context-values">
+      <h2 id="market-context-title">Comparable cars</h2>
+      <p className="muted">{context.cohortDescription}. This car is excluded.</p>
+      <dl className="figures">
         <SummaryRow label={`Median ${priceBasis}`} value={formatCurrency(context.medianPriceEur)} />
         <SummaryRow label="Middle 50%" value={formatPriceRange(context.priceP25Eur, context.priceP75Eur)} />
-        <SummaryRow label="Price position" value={formatPricePosition(context.pricePercentile)} />
-        <SummaryRow label="Observed duration" value={`${formatNumber(context.observedDays)} day${context.observedDays === 1 ? "" : "s"}`} />
-        <SummaryRow label="Recorded price changes" value={formatNumber(context.recordedPriceChangeCount)} />
+        <SummaryRow label="Comparable prices" value={formatNumber(context.sampleSize)} />
+        <SummaryRow label="At or below this price" value={context.pricePercentile === null ? "–" : `${formatNumber(context.pricePercentile)}%`} />
       </dl>
       {context.sampleSize > 0 && context.sampleSize < 5 ? (
-        <p className="market-context-caveat">Too few prices to rank this car. Check the individual listings.</p>
+        <p className="caution">Too few prices to rank this car. Check the individual listings.</p>
       ) : null}
       {context.limitations?.map((limitation) => <p className="muted" key={limitation}>{limitation}</p>)}
-      <p className="muted">Days count from first to last observation. This car is excluded from the comparison.</p>
-      <div className="comparable-grid">{context.comparableListings?.map((car) => <article className="listing-card" key={car.listingId}><Link href={`/listings/${car.listingId}?${new URLSearchParams({ returnTo })}`}><CarPhoto src={car.thumbnailUrl} /><strong>{car.make} {car.model} {car.yearModel}</strong></Link><p>{formatCurrency(car.askingPriceEur ?? car.observedSoldPriceEur)} · {formatKm(car.mileageKm)}</p><p>{[car.fuelType, car.transmission, car.bodyType].filter(Boolean).join(" · ")}</p><p>Observed {formatDate(car.lastSeenAt)}</p><SaveCar id={car.listingId} title={`${car.make} ${car.model} ${car.yearModel}`} /></article>)}</div>
+      {context.comparableListings?.length ? (
+        <CarTable
+          cars={context.comparableListings}
+          hrefFor={(id) => `/listings/${id}?${new URLSearchParams({ returnTo })}`}
+          label="Comparable cars"
+        />
+      ) : null}
       {!context.sampleSize && <p>No other priced listings meet these comparison criteria.</p>}
       {context.comparisonHref && <Link className="button-link secondary-button" href={context.comparisonHref}>Adjust the comparison group</Link>}
     </section>
@@ -271,20 +248,24 @@ function PricePosition({ context, price }: { context: PublicListingDetailRespons
   const low = Math.min(price, context.priceP25Eur ?? price) * 0.9;
   const high = Math.max(price, context.priceP75Eur ?? price) * 1.1;
   const position = (value: number) => (value - low) / Math.max(1, high - low) * 100;
-  return <div className="price-position"><p><strong>{formatCurrency(Math.abs(difference))} {difference > 0 ? "above" : difference < 0 ? "below" : "difference from"} the comparable median</strong></p>
+  return <div className="price-position">
+    <p className="price-verdict">{difference === 0
+      ? "Same as the comparable median"
+      : <><strong>{formatCurrency(Math.abs(difference))} {difference > 0 ? "above" : "below"}</strong> the comparable median</>}</p>
     <div className="price-position-bar" role="img" aria-label={`This listing ${formatCurrency(price)}. Middle 50% ${formatCurrency(context.priceP25Eur)} to ${formatCurrency(context.priceP75Eur)}. Median ${formatCurrency(context.medianPriceEur)}.`}>
-      <span className="price-position-range" style={{ left: `${position(context.priceP25Eur ?? price)}%`, width: `${position(context.priceP75Eur ?? price) - position(context.priceP25Eur ?? price)}%` }} /><span className="price-position-median" style={{ left: `${position(context.medianPriceEur)}%` }} /><span className="price-position-target" style={{ left: `${position(price)}%` }}>●</span>
-    </div><p>Middle 50%: {formatCurrency(context.priceP25Eur)}–{formatCurrency(context.priceP75Eur)} · {context.sampleSize} other prices. Equipment and condition can explain differences.</p></div>;
+      <span className="price-position-range" style={{ left: `${position(context.priceP25Eur ?? price)}%`, width: `${position(context.priceP75Eur ?? price) - position(context.priceP25Eur ?? price)}%` }} /><span className="price-position-median" style={{ left: `${position(context.medianPriceEur)}%` }} /><span className="price-position-target" style={{ left: `${position(price)}%` }} />
+    </div>
+    <ul className="price-position-key" aria-hidden="true">
+      <li><i className="price-position-target" />This car</li>
+      <li><i className="price-position-median" />Median {formatCurrency(context.medianPriceEur)}</li>
+      <li><i className="price-position-range" />Middle 50%</li>
+    </ul>
+    <p>Based on <a href="#peers">{formatNumber(context.sampleSize)} comparable prices</a>. Equipment and condition can explain differences.</p>
+  </div>;
 }
 
 function formatPriceRange(low: number | null, high: number | null) {
   return low === null || high === null ? "–" : `${formatCurrency(low)}–${formatCurrency(high)}`;
-}
-
-function formatPricePosition(percentile: number | null) {
-  return percentile === null
-    ? "–"
-    : `${formatNumber(percentile)}% of comparable prices are at or below this price`;
 }
 
 function HistoryInsight({ history }: { history: PublicListingDetailResponse["history"] }) {

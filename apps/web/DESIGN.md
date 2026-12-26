@@ -6,28 +6,28 @@ colors:
   primary: "#155bc3"
   primary-strong: "#124eaa"
   primary-soft: "#e6efff"
-  background: "#f3f6fa"
+  background: "#edf1f6"
   surface: "#ffffff"
-  ink: "#15283c"
-  muted: "#516579"
-  soft: "#edf2f8"
-  line: "#dce4ee"
+  ink: "#0f2033"
+  muted: "#46586b"
+  soft: "#e8eef5"
+  line: "#cdd7e3"
+  control-border: "#7c8fa4"
   warning: "#9e5508"
   warning-soft: "#fff3e0"
   danger: "#b32922"
   danger-soft: "#fff0ee"
   chart-asking: "#155bc3"
   chart-sold: "#be5017"
-  chart-count: "#15283c"
-  chart-history-neutral: "#516579"
-  chart-grid: "#dce4ee"
-  chart-axis: "#516579"
+  chart-history-neutral: "#46586b"
+  chart-grid: "#cdd7e3"
+  chart-axis: "#46586b"
 typography:
   display:
     fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-    fontSize: "32px"
+    fontSize: "30px"
     fontWeight: 700
-    lineHeight: 1.08
+    lineHeight: 1.15
     letterSpacing: "-0.02em"
   headline:
     fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
@@ -110,7 +110,7 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.panel}"
-    padding: "18px"
+    padding: "20px"
   badge-default:
     backgroundColor: "{colors.primary-soft}"
     textColor: "{colors.primary-strong}"
@@ -119,12 +119,9 @@ components:
     padding: "2px 9px"
     height: "25px"
   nav-active:
-    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     typography: "{typography.control}"
-    rounded: "{rounded.control}"
-    padding: "0 14px"
-    height: "40px"
+    padding: "0 12px"
 ---
 
 # Design System: Nettiauto Analytics
@@ -137,7 +134,7 @@ The interface is a calm analytical workspace that brings a broad vehicle market 
 
 Information density is welcome when it earns its place. The system uses cool neutral surfaces, one restrained blue interaction color, compact type, tabular numerals, and familiar controls so the interface disappears into the task. It rejects marketplace clutter and advertising, intimidating financial-terminal density, decorative SaaS-dashboard styling, and charts that hide uncertainty or demand statistical expertise.
 
-Desktop and mobile are equally real product surfaces. Layout changes structurally at 1120px, 860px, 760px, and 500px: filter and evidence grids regroup, dense tables become cards or scroll safely, and controls remain reachable. Motion is brief state feedback, normally 150ms, with reduced-motion preferences honored globally.
+Desktop and mobile are equally real product surfaces. Public pages use up to 1360px. Layout changes structurally at 1100px, 960px, 650px and 400px: two-column areas stack, the car table becomes a compact list, and controls remain reachable. Filters respond to their own width. Motion is brief state feedback, normally 150ms, with reduced-motion preferences honored globally.
 
 **Key Characteristics:**
 
@@ -167,19 +164,19 @@ The palette is a cool neutral field with one evidence-bearing blue accent and se
 
 ### Neutral
 
-- **Data Canvas** (#f3f6fa): The page background and lowest visual layer.
+- **Data Canvas** (#edf1f6): The page background and lowest visual layer.
 - **Working Surface** (#ffffff): Panels, controls, active navigation, and overlays.
-- **Market Ink** (#15283c): Primary text and the darkest brand mark.
-- **Quiet Slate** (#516579): Supporting text, axes, timestamps, and metadata.
-- **Soft Field** (#edf2f8): Secondary neutral layer for grouped controls and low-emphasis areas.
-- **Structure Line** (#dce4ee): Dividers and structural boundaries.
-- **Count Slate** (#15283c): Listing-count chart series.
-- **History Slate** (#516579): Neutral historical chart series.
-- **Chart Grid** (#dce4ee): Low-contrast chart guides that never compete with data.
+- **Market Ink** (#0f2033): Primary text and the darkest brand mark.
+- **Quiet Slate** (#46586b): Supporting text, axes, timestamps, and metadata.
+- **Soft Field** (#e8eef5): Secondary neutral layer for grouped controls and low-emphasis areas.
+- **Structure Line** (#cdd7e3): Dividers and structural boundaries.
+- **Control Border** (#7c8fa4): Input edges, at least 3:1 against the panel in both themes.
+- **History Slate** (#46586b): Neutral historical chart series.
+- **Chart Grid** (#cdd7e3): Low-contrast chart guides that never compete with data.
 
 ### Public Implementation Tokens
 
-The root theme follows the system until a visitor chooses light or dark mode. The shared tokens in `globals.css` pair each light color with its dark equivalent. Use `--on-accent` for text on primary actions. The root theme owns semantic aliases for repeated interface and chart roles. Components consume these names rather than repeating literals: `--public-text-label`, `--public-text-secondary`, `--public-text-tertiary`, `--public-text-on-soft`, `--public-surface-subtle`, `--public-border-control`, `--public-border-control-hover`, `--public-border-tooltip`, `--public-chart-asking`, `--public-chart-sold`, `--public-chart-count`, `--public-chart-history`, `--public-chart-grid`, and `--public-chart-axis`. Administrative surfaces keep their existing global tokens and are not coupled to this public palette.
+The root theme follows the system until a visitor chooses light or dark mode. The shared tokens in `globals.css` pair each light color with its dark equivalent. Use `--on-accent` for text on primary actions. The root theme owns semantic aliases for repeated interface and chart roles. Components consume these names rather than repeating literals: `--row-hover`, `--public-border-control`, `--public-chart-asking`, `--public-chart-sold`, `--public-chart-first-sold`, `--public-chart-history`, `--public-chart-grid`, and `--public-chart-axis`. `public.css` owns public layout and components; `globals.css` owns tokens, base controls and administrative layout.
 
 ### Named Rules
 
@@ -197,13 +194,13 @@ The root theme follows the system until a visitor chooses light or dark mode. Th
 
 ### Hierarchy
 
-- **Display** (weight 700, 36px desktop / 30px mobile, line-height 1.08–1.12): Page-level headings only; fixed product scales, balanced wrapping, and restrained tracking keep them legible and predictable.
-- **Headline** (weight 700, 18px, line-height 1.3): Section and panel headings.
+- **Display** (weight 700, 30px desktop / 25px mobile, line-height 1.15): Page-level headings only; fixed product scales, balanced wrapping, and restrained tracking keep them legible and predictable.
+- **Headline** (weight 700, 19px; 16px for a subsection): Section and panel headings.
 - **Data Title** (weight 700, 21px, line-height 1.15): Primary metric values with tabular numerals.
 - **Body** (weight 400, 15px, line-height 1.5): Explanations, controls, and general content; prose should remain within roughly 65–75 characters per line.
 - **Supporting Text** (weight 400–650, 13px / 0.8125rem; 14px / 0.875rem for applied scope): Status explanations, compact control labels and scope summaries beside the evidence.
-- **Field Label** (weight 750, 12px, letter-spacing 0.02em): Sentence-case field labels and compact metadata.
-- **Data Label** (weight 800, 11px, letter-spacing 0.05em): Existing metric and table labels; use sparingly rather than as a universal section-heading device.
+- **Field Label** (weight 600, 13px): Sentence-case field labels and compact metadata.
+- **Data Label** (weight 600, 13px, sentence case): Table headings on public pages. The uppercase 11px style remains only in administration.
 
 ### Named Rules
 
@@ -219,7 +216,6 @@ Depth is quiet and structural. The cool Data Canvas establishes the base layer; 
 
 - **Surface Boundary** (`0 0 0 1px rgb(0 0 0 / 6%), 0 1px 2px -1px rgb(0 0 0 / 6%), 0 2px 5px rgb(0 0 0 / 4%)`): Default filter, metric, chart, table, login, and panel separation.
 - **Surface Hover** (`0 0 0 1px rgb(0 0 0 / 9%), 0 1px 2px -1px rgb(0 0 0 / 8%), 0 4px 10px rgb(0 0 0 / 6%)`): Interactive secondary surfaces only.
-- **Active Navigation** (`0 1px 3px rgb(0 0 0 / 10%)`): The selected item inside the segmented navigation.
 - **Dialog Overlay** (`0 24px 80px rgb(0 0 0 / 45%)`): Native dialog overlays against a dark backdrop only.
 
 ### Named Rules
@@ -242,7 +238,7 @@ Components are dense, familiar, and precise. Their visual personality comes from
 
 ### Status Badges
 
-- **Style:** True pill geometry (999px), 25px minimum height, 2px by 9px padding, and compact data-label typography.
+- **Style:** Compact label with a 6px radius, 22px minimum height and 12px sentence-case text. Administration keeps the uppercase pill.
 - **State:** Evidence Wash and Deep Evidence Blue for default/current; Coverage Wash and Coverage Amber for caution; Failure Wash and Failure Red for error; every state retains a text label.
 
 ### Cards / Containers
@@ -258,18 +254,20 @@ Components are dense, familiar, and precise. Their visual personality comes from
 - **Style:** White field, 1px neutral stroke, 7px radius, 42px minimum height, and 8px by 10px padding.
 - **Focus:** Evidence Blue border plus a 3px translucent blue focus ring.
 - **Error / Disabled:** Semantic text must explain failures; disabled fields use a neutral surface and retain legible labels. Placeholder copy must meet body-text contrast expectations.
-- **Grouping:** Listings show the applied scope above a native filter disclosure; sorting stays beside the results and survives filter resets. Research puts each group's result and applied scope first, with a native disclosure editor in that same panel. Observation dates stay visible inside the editor; secondary vehicle, price, mileage and seller controls use a further disclosure. Submit follows all editable fields. Reset changes only the edited group. Applying returns to its result; evidence paging and listing returns stay at their source table.
+- **Grouping:** The filter form stays visible above its results. Listings show make, model, years, price and maximum mileage; Research shows make, model, years and availability. Everything else, including observation dates, sits behind More filters. Applied filters that are hidden appear as labels beside Reset. Sorting applies on change, stays beside the results and survives filter resets. Reset changes only the edited group. Applying returns to its result; evidence paging and listing returns stay at their source table.
 
 ### Navigation
 
-- **Style:** A compact segmented control on a soft neutral track, with 40px targets, 7px active items, and 14px horizontal padding. The active destination uses a white surface, Market Ink, and a shallow shadow; inactive destinations remain readable Quiet Slate.
-- **Responsive behavior:** Preserve access to the primary Analyze and Listings destinations on mobile. Administrative navigation appears only inside the admin context and never in the public header.
+- **Style:** Text tabs on the header line, with an Evidence Blue underline for the active destination. Check a listing and Data guide sit with the theme switch as tools, not destinations.
+- **Responsive behavior:** Below 960px the four destinations take their own row. The Data guide becomes an icon with an accessible name. Administrative navigation appears only inside the admin context and never in the public header.
 
 ### Market Snapshot and Coverage
 
-- **Snapshot:** Use one integrated definition-list strip with structural dividers, not a grid of floating KPI cards. Every value carries a nearby sample or interpretation qualifier.
+- **Snapshot:** Lead with one large median, followed by its supporting values in the same panel, not a grid of floating KPI cards. On Research the median comes before the chart. Charts and summaries default to the median; the average is optional.
 - **Coverage:** Present completeness, freshness, Sample Size, included listing states, and observation basis as structured content with plain-language status. Never use a colored side stripe.
-- **Listing density:** Complete coverage may collapse to its visible status; partial or unknown coverage opens with its explanation. Keep Save view and Copy link visible next to the results.
+- **Listing density:** Coverage is one line above the results. Its status and explanation are always visible, for every completeness level; the facts open on request. Save view and Copy link sit in the page heading.
+- **Car table:** Listings, research evidence and comparable cars share one table (`car-table.tsx`): photo and name, price, year, mileage, features, seller, actions. Name the price type on a row only when asking and sold prices are mixed.
+- **Listing detail:** The price and its position among comparable cars come first. Draw a history chart only when the price changed; otherwise say that it stayed the same.
 - **Interpretation:** A concise computed market signal may precede a trend chart, but it must state the observed window, latest sample, and a vehicle-mix caveat.
 
 ### Data Visualizations
@@ -279,11 +277,11 @@ Components are dense, familiar, and precise. Their visual personality comes from
 - **Interaction:** Tooltips reveal precise values without hiding the overall pattern. Legends sit near the data and wrap on narrow screens.
 - **Loading / Empty:** Use skeletons for loading and explanatory empty states that help users adjust scope or understand missing evidence.
 - **Comparison tables:** Keep two cars readable side by side on phones. Wider comparisons scroll inside a named, keyboard-focusable region with sticky detail labels. Reference and differences-only choices travel in the URL and through detail navigation. One-car and identical-field states explain what is shown.
-- **Compared histories:** Show both groups with a shared euro scale, each group's own dates, interval and scope, and exact-value tables. Place charts beside each other above 860px and stack below it. Period drill-down edits only its group. Solid segments interpolate between observations. Use orange squares for the sold archive and green diamonds for first detections after the baseline. Only observed values get markers. Hollow markers indicate fewer than five prices. Independent dates remain visible.
+- **Compared histories:** Show both groups with a shared euro scale, each group's own dates, interval and scope, and exact-value tables. Place charts beside each other above 960px and stack below it. Period drill-down edits only its group. Solid segments interpolate between observations. Use orange squares for the sold archive and green diamonds for first detections after the baseline. Only observed values get markers. Hollow markers indicate fewer than five prices. Independent dates remain visible.
 - **Equipment:** Disclose an aligned table of recorded source labels, with Recorded/Not recorded cells. Differences-only hides shared equipment rows. Unrecorded never means absent; do not imply label synonyms have been normalized.
 - **Continuing a comparison:** Opening a shared view is read-only. An explicit Choose more cars action carries that view into browser selection; saved cars and research views remain independent. Explain replacement of a different selection and stop navigation if persistence fails.
 - **Refresh:** Keep previously loaded saved-car observations visible while refreshing or after a failure, with explicit state text and their observation dates. A successful response replaces them, including when a car is no longer available.
-- **Evidence ordering:** Reuse the native listing-order form above each research evidence table. Each group keeps its own order and page; sorting resets only that group's page. Keep bounded CSV downloads and their scope beside the table. Wide evidence tables have a named keyboard-focusable scroll region and a phone scrolling hint.
+- **Evidence ordering:** Reuse the native listing-order form above each research evidence table. Each group keeps its own order and page; sorting resets only that group's page. Keep bounded CSV downloads and their scope beside the table. Evidence tables sit in a named keyboard-focusable region and become a list on narrow screens.
 - **Budget ranges and returns:** Price-band labels show the inclusive whole-euro limits used by their drilldown links; the final band stays open. Saved and selected cars return to their originating workspace section, including comparison choices and recoverable error states.
 
 ## Do's and Don'ts

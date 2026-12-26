@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-live",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:/Users/Juha/AppData/Local/Temp/claude/s/741202064604/scratchpad/live-preview.cjs"],
+      "port": 3002
+    }
+  ]
+}

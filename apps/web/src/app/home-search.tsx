@@ -24,7 +24,6 @@ export function HomeSearch({ filters }: { filters: FilterMetadata }) {
       filters={filters}
       params={params}
       variant="analytics"
-      resultAnchor="primary-research"
       rememberSearch
     />
   );

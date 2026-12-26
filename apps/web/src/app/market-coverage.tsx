@@ -1,46 +1,22 @@
 import type { CoverageMetadata } from "@/lib/api";
 import { formatDateTime, formatNumber } from "@/lib/format";
 
-export function MarketCoverage({
-  coverage,
-  title = "Data coverage",
-  compact = false,
-}: {
-  coverage: CoverageMetadata;
-  title?: string;
-  compact?: boolean;
-}) {
+export function MarketCoverage({ coverage }: { coverage: CoverageMetadata }) {
   const status = coverageStatus(coverage.completeness);
-
-  const content = <>
-      <div className="coverage-summary">
-        <span className="coverage-symbol" aria-hidden="true">
-          {coverage.completeness === "complete" ? <CheckIcon /> : <InfoIcon />}
-        </span>
-        <div>
-          <div className="coverage-title-row">
-            <h2>{title}</h2>
-            <span className={`status-badge ${status.tone}`}>{status.label}</span>
-          </div>
-          <p>{status.description}</p>
-        </div>
-      </div>
-
-      <dl className="coverage-facts">
+  return (
+    <details className="market-coverage">
+      <summary>
+        <span className={`status-badge ${status.tone}`}>{status.label}</span>
+        <span>{status.description}</span>
+      </summary>
+      <dl>
         <CoverageFact label="Updated through" value={formatDateTime(coverage.lastRelevantCrawlAt)} />
         <CoverageFact label="Sample" value={`${formatNumber(coverage.sampleSize)} listings`} />
         <CoverageFact label="Includes" value={includedListings(coverage)} />
         <CoverageFact label="Basis" value={dataBasis(coverage.dataSource)} />
       </dl>
-  </>;
-  if (compact) {
-    return <details className={`market-coverage compact-coverage coverage-${coverage.completeness}`} open={coverage.completeness !== "complete"}>
-      <summary><span className={`status-badge ${status.tone}`}>{status.label}</span>{coverage.completeness !== "complete" && " " + title.toLowerCase()}</summary>
-      {content}
-    </details>;
-  }
-  return <section className={`market-coverage coverage-${coverage.completeness}`} aria-label={title}
-    role={coverage.completeness === "complete" ? undefined : "status"}>{content}</section>;
+    </details>
+  );
 }
 
 function CoverageFact({ label, value }: { label: string; value: string }) {
@@ -62,13 +38,13 @@ function coverageStatus(completeness: CoverageMetadata["completeness"]) {
   }
   if (completeness === "partial") {
     return {
-      label: "Partial",
+      label: "Partial coverage",
       tone: "status-warning",
       description: "Some observations are missing. Treat small differences and short-term movement cautiously.",
     };
   }
   return {
-    label: "Unconfirmed",
+    label: "Unconfirmed coverage",
     tone: "status-warning",
     description: "Coverage could not be confirmed. Use this view as directional evidence only.",
   };
@@ -91,20 +67,4 @@ function dataBasis(source: CoverageMetadata["dataSource"]) {
   return source === "search_and_detail_data"
     ? "Listing and vehicle-detail observations"
     : "Listing observations";
-}
-
-function CheckIcon() {
-  return (
-    <svg viewBox="0 0 20 20">
-      <path d="m5 10 3.1 3.1L15 6.7" />
-    </svg>
-  );
-}
-
-function InfoIcon() {
-  return (
-    <svg viewBox="0 0 20 20">
-      <path d="M10 8.1v6M10 5.7v.1" />
-    </svg>
-  );
 }

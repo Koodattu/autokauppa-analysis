@@ -1,11 +1,10 @@
-import { CarPhoto } from "../car-photo";
+import { CarTable } from "../car-table";
 import { YearMileage } from "./year-mileage";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ResearchResponse } from "@/lib/api";
 import {
   formatCurrency,
-  formatListingPrice,
   formatPriceBand,
   formatDate,
   formatDateTime,
@@ -16,7 +15,6 @@ import { comparisonParams, researchHref, researchListingHref } from "@/lib/resea
 import { selectedFilterLabels } from "@/lib/market-scope";
 import { singleSearchParam, type WebSearchParams } from "@/lib/url-filter-navigation";
 import { PriceMileagePlot } from "./research-scatter";
-import { SaveCar } from "../saved-workspace";
 import { researchEvidenceCsv } from "@/lib/research-export";
 import { ResultSort } from "../result-sort";
 
@@ -53,7 +51,7 @@ export function ResearchSummary({
           {formatDate(data.historyTo)}. Earlier prices are not estimated.
         </p>
       ) : (
-        <dl className="research-metrics">
+        <dl className="figures">
           {split ? (
             <>
               <div>
@@ -114,7 +112,7 @@ export function ResearchSummary({
       {data.coverage.completeness === "partial" && (
         <p className="research-note">Only part of the requested availability was observed in this period.</p>
       )}
-      <details className="chart-data">
+      <details className="disclosure">
         <summary>
           {data.mode === "historical" ? "Collections through" : "Last observed"} {date} · Coverage
         </summary>
@@ -155,6 +153,9 @@ export function ResearchExploration({
     ["Transmission", "transmission", data.transmissions],
     ["Body style", "bodyType", data.bodies],
   ] as const;
+  // One shared scale lets every feature be compared with the others.
+  const highest = Math.max(1, ...groups.flatMap(([, , rows]) => rows.map((row) => row.p75 ?? 0)));
+  const share = (price: number) => (price / highest) * 100;
   return (
     <section className="analysis-chapter" id="research-exploration">
       <h2>{comparing ? "Price factors for the primary group" : "What shapes the price?"}</h2>
@@ -166,8 +167,8 @@ export function ResearchExploration({
         </p>
       )}
 
-      <div className="analytics-grid">
-        <section className="chart-panel">
+      <div className="two-columns">
+        <section className="panel">
           <h3>Price distribution</h3>
           <div className="distribution-bars">
             {data.priceBands.map((band) => {
@@ -187,34 +188,46 @@ export function ResearchExploration({
             {!data.priceBands.length && <p>No priced listings in this scope.</p>}
           </div>
         </section>
-        <section className="chart-panel">
+        <section className="panel">
           <h3>Price versus mileage</h3>
           <PriceMileagePlot data={{ points: data.points, summary: data.summary }} params={params} />
         </section>
       </div>
-      <h3>Median and middle 50% by feature</h3>
-      <div className="research-feature-grid">
-        {groups.map(([title, key, rows]) => (
-          <section className="panel" key={key}>
-            <h3>{title}</h3>
-            <ul className="feature-groups">
-              {rows.map((row) => (
-                <li key={row.label}>
-                  <Link href={researchHref(params, { [key]: row.label })}>{row.label}</Link>
-                  <strong>{formatCurrency(row.median)}</strong>
-                  <small>
-                    {formatCurrency(row.p25)}–{formatCurrency(row.p75)} · {row.count} prices
-                    {row.count < 5 ? " · small sample" : ""}
-                    <br />
-                    Median model year {row.medianYear ?? "unknown"} · {formatKm(row.medianMileage)}
-                  </small>
-                </li>
-              ))}
-            </ul>
-            {!rows.length && <p>No known {title.toLowerCase()} with prices in this scope.</p>}
-          </section>
-        ))}
-      </div>
+      <section className="panel feature-prices">
+        <h3>Median and middle 50% by feature</h3>
+        <div>
+          {groups.map(([title, key, rows]) => (
+            <section key={key}>
+              <h4>{title}</h4>
+              <ul>
+                {rows.map((row) => (
+                  <li key={row.label}>
+                    <Link href={researchHref(params, { [key]: row.label })}>{row.label}</Link>
+                    <span className="range-track" aria-hidden="true">
+                      {row.p25 !== null && row.p75 !== null && row.median !== null && (
+                        <>
+                          <span style={{ left: `${share(row.p25)}%`, width: `${share(row.p75) - share(row.p25)}%` }} />
+                          <i style={{ left: `${share(row.median)}%` }} />
+                        </>
+                      )}
+                    </span>
+                    <strong>{formatCurrency(row.median)}</strong>
+                    <small>
+                      {formatNumber(row.count)} {row.count === 1 ? "price" : "prices"}
+                      {row.count < 5 ? " · small sample" : ""} · Median {row.medianYear ?? "year unknown"},{" "}
+                      {formatKm(row.medianMileage)}
+                    </small>
+                    <small>
+                      {formatCurrency(row.p25)}–{formatCurrency(row.p75)}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+              {!rows.length && <p>No known {title.toLowerCase()} with prices in this scope.</p>}
+            </section>
+          ))}
+        </div>
+      </section>
       <YearMileage rows={data.yearMileage} params={params} />
     </section>
   );
@@ -232,79 +245,48 @@ export function ResearchEvidence({
   const evidenceId = comparison ? "comparison-evidence" : "research-evidence";
   const href = researchHref(params, { page: data.evidencePage }, comparison);
   return (
-    <section className="panel research-evidence" id={evidenceId} tabIndex={-1}>
-      <h2>{comparison ? "Comparison listings" : "Matching listings"}</h2>
-      {data.mode === "historical" && <p>Prices are historical. Photos and linked details show the latest listing.</p>}
-      {data.coverage.sampleSize > 0 && (
-        <div className="evidence-toolbar">
-          <ResultSort key={href} href={href} scope={comparison ? "comparison" : "primary"} />
+    <section className="panel results" id={evidenceId} tabIndex={-1}>
+      <div className="results-heading">
+        <div>
+          <h2>{comparison ? "Comparison listings" : "Matching listings"}</h2>
           {data.evidence.length > 0 && (
-            <a
-              className="button-link secondary-button"
-              download={`nettiauto-${comparison ? "comparison" : "primary"}-${data.mode}-page-${data.evidencePage}.csv`}
-              href={`data:text/csv;charset=utf-8,${encodeURIComponent(researchEvidenceCsv(data, params, comparison))}`}
-            >
-              Download CSV
-            </a>
+            <p>
+              This page only: {formatNumber(data.evidence.length)} of {formatNumber(data.coverage.sampleSize)} matching
+              listings
+            </p>
           )}
         </div>
-      )}
-      {data.evidence.length > 0 && (
-        <small className="muted evidence-scope">
-          This page only: {formatNumber(data.evidence.length)} of {formatNumber(data.coverage.sampleSize)} matching
-          listings
-        </small>
-      )}
+        {data.coverage.sampleSize > 0 && (
+          <div className="heading-actions">
+            <ResultSort href={href} scope={comparison ? "comparison" : "primary"} />
+            {data.evidence.length > 0 && (
+              <a
+                className="button-link secondary-button"
+                download={`nettiauto-${comparison ? "comparison" : "primary"}-${data.mode}-page-${data.evidencePage}.csv`}
+                href={`data:text/csv;charset=utf-8,${encodeURIComponent(researchEvidenceCsv(data, params, comparison))}`}
+              >
+                Download CSV
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+      {data.mode === "historical" && <p className="muted">Prices are historical. Photos and linked details show the latest listing.</p>}
       <div
-        className="chart-table-wrap"
+        className="table-scroll"
         role="region"
         aria-label={`${comparison ? "Comparison" : "Primary"} listing evidence table`}
         tabIndex={0}
       >
-        <table className="chart-table evidence-cars">
-          <thead>
-            <tr>
-              <th scope="col">Car</th>
-              <th scope="col">Price</th>
-              <th scope="col">Mileage</th>
-              <th scope="col">Features</th>
-              <th scope="col">Observed</th>
-              {data.mode === "current" && <th scope="col">Save / compare</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {data.evidence.map((car) => (
-              <tr key={car.listingId}>
-                <td>
-                  <Link
-                    className="listing-link"
-                    prefetch={false}
-                    href={researchListingHref(car.listingId, params, comparison)}
-                    target={data.mode === "historical" ? "_blank" : undefined}
-                  >
-                    <CarPhoto src={car.thumbnailUrl} />
-                    <span>
-                      {car.make} {car.model} {car.yearModel}
-                      {data.mode === "historical" ? " ↗" : ""}
-                    </span>
-                  </Link>
-                </td>
-                <td>
-                  {formatListingPrice(car.askingPriceEur ?? car.observedSoldPriceEur)}
-                  <small>{car.availability === "sold" ? "Shown on sold listing" : "Asking"}</small>
-                </td>
-                <td>{formatKm(car.mileageKm)}</td>
-                <td>{[car.fuelType, car.transmission, car.bodyType].filter(Boolean).join(" · ") || "Not recorded"}</td>
-                <td>{formatDate(car.lastSeenAt)}</td>
-                {data.mode === "current" && (
-                  <td>
-                    <SaveCar id={car.listingId} title={`${car.make} ${car.model} ${car.yearModel}`} />
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {data.evidence.length > 0 && (
+          <CarTable
+            cars={data.evidence}
+            hrefFor={(id) => researchListingHref(id, params, comparison)}
+            label={comparison ? "Comparison listings" : "Matching listings"}
+            mixedPrices={data.coverage.includesCurrent && data.coverage.includesSold}
+            historical={data.mode === "historical"}
+          />
+        )}
       </div>
       {!data.evidence.length &&
         (data.evidencePage > data.evidencePages ? (

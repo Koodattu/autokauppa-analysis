@@ -7,10 +7,9 @@ const destinations = [
   ["analyze", "/analyze", "Research", "chart"],
   ["listings", "/listings", "Listings", "cars"],
   ["compare", "/compare", "Saved & compare", "bookmark"],
-  ["methodology", "/methodology", "Data guide", "info"],
 ] as const;
 
-export function SiteHeader({ active }: { active?: (typeof destinations)[number][0] | "admin" }) {
+export function SiteHeader({ active }: { active?: (typeof destinations)[number][0] | "methodology" | "admin" }) {
   return (
     <header className="site-header">
       <Link className="brand" href="/" aria-label="Nettiauto Analytics home">
@@ -55,10 +54,16 @@ export function SiteHeader({ active }: { active?: (typeof destinations)[number][
             Admin
           </Link>
         ) : (
-          <Link className="lookup-link" href="/lookup" aria-label="Find by listing ID">
-            <Icon name="search" />
-            Listing ID
-          </Link>
+          <>
+            <Link className="tool-link" href="/lookup">
+              <Icon name="search" />
+              Check a listing
+            </Link>
+            <Link className="tool-link" href="/methodology" aria-current={active === "methodology" ? "page" : undefined}>
+              <Icon name="info" />
+              <span className="tool-label">Data guide</span>
+            </Link>
+          </>
         )}
         <ThemeToggle />
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 export function ResultSort({ href, scope = "listings" }: { href: string; scope?: "listings" | "primary" | "comparison" }) {
@@ -17,6 +17,11 @@ export function ResultSort({ href, scope = "listings" }: { href: string; scope?:
   // listing orders in older links already fall back to most recently observed.
   const requestedSort = params.get(sortName) ?? (listings ? "firstSeenDesc" : "lastSeenDesc");
   const sort = !listings && ["firstSeenDesc", "priceReductionDesc", "sourceUpdatedDesc"].includes(requestedSort) ? "lastSeenDesc" : requestedSort;
+  const select = useRef<HTMLSelectElement>(null);
+  // Follow back and forward navigation without remounting, which would drop keyboard focus.
+  useEffect(() => {
+    if (select.current) select.current.value = sort;
+  }, [sort]);
   return <form className="listing-sort" action={`${route}#${anchor}`} method="get" aria-label={orderLabel} aria-busy={pending}
     onSubmit={(event) => {
       event.preventDefault();
@@ -25,7 +30,7 @@ export function ResultSort({ href, scope = "listings" }: { href: string; scope?:
       startTransition(() => router.push(`${route}?${query}#${anchor}`));
     }}>
     {[...params].filter(([key]) => key !== sortName && key !== pageName).map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
-    <label>Sort by <select name={sortName} defaultValue={sort} aria-label={listings ? undefined : `Sort ${scope} evidence by`}>
+    <label>Sort by <select ref={select} name={sortName} defaultValue={sort} onChange={(event) => event.currentTarget.form?.requestSubmit()} aria-label={listings ? undefined : `Sort ${scope} evidence by`}>
       {listings && <option value="firstSeenDesc">First seen (newest)</option>}
       {listings && <option value="priceReductionDesc">Largest price cut</option>}
       <option value="lastSeenDesc">Recently observed</option>
@@ -36,7 +41,7 @@ export function ResultSort({ href, scope = "listings" }: { href: string; scope?:
       <option value="mileageDesc">Highest mileage</option>
       <option value="yearDesc">Newest model year</option>
     </select></label>
-    <button className="secondary-button" aria-label={pending ? undefined : listings ? "Sort listings" : "Sort evidence"} disabled={pending}>{pending ? "Sorting…" : "Sort"}</button>
+    <noscript><button className="secondary-button">Sort</button></noscript>
     <span className="sr-only" role="status">{pending ? (listings ? "Updating listing order" : `Updating ${scope} evidence order`) : ""}</span>
   </form>;
 }
