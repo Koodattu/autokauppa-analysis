@@ -4,6 +4,7 @@ import { createLogger } from "@nettiauto/logging";
 import type { Task } from "graphile-worker";
 import { z } from "zod";
 import { createGraphileCrawlWorkQueue } from "./crawl-work-queue";
+import { NETTIAUTO_SEARCH_MAX_RECOVERIES } from "./nettiauto-fetch-policy";
 import {
   createNettiautoCrawlExecution,
   type CrawlJobContext,
@@ -33,6 +34,7 @@ const searchResultPagePayloadSchema = z.object({
   crawlRunId: z.string().uuid(),
   sourceQueryId: z.string().uuid(),
   pageNumber: z.number().int().positive(),
+  recoveryAttempt: z.number().int().positive().max(NETTIAUTO_SEARCH_MAX_RECOVERIES).optional(),
 });
 
 const detailPagePayloadSchema = z.object({

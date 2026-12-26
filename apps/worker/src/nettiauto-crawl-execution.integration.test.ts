@@ -1,9 +1,17 @@
 import { randomUUID } from "node:crypto";
+import { runMigrations, runOnce } from "graphile-worker";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { WorkerConfig } from "@nettiauto/config";
 import { closeSqlClient, createSqlClient } from "@nettiauto/db";
 import type { AppLogger } from "@nettiauto/logging";
-import type { CrawlWorkQueue, DetailPageJob, HeroImageJob, SearchPageJob } from "./crawl-work-queue";
+import {
+  earliestDetailDispatch,
+  type CrawlWorkQueue,
+  type DetailPageJob,
+  type HeroImageJob,
+  type SearchPageJob,
+} from "./crawl-work-queue";
+import { createNettiautoGraphileTask } from "./nettiauto-graphile-task";
 import {
   createNettiautoCrawlExecution,
   type CrawlJobContext,
@@ -37,6 +45,7 @@ describeDatabase("NettiautoCrawlExecution PostgreSQL scenarios", () => {
   const createdDetailBackfillRunIds: string[] = [];
 
   beforeAll(async () => {
+    await runMigrations({ connectionString: testDatabaseUrl });
     const [migrationTable] = await sql<{ relationName: string | null }[]>`
       select to_regclass('drizzle.__drizzle_migrations')::text as "relationName"
     `;
@@ -46,11 +55,16 @@ describeDatabase("NettiautoCrawlExecution PostgreSQL scenarios", () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     for (const runId of createdDetailBackfillRunIds.splice(0)) {
       await sql`delete from source_fetches where detail_backfill_run_id = ${runId}`;
       await sql`delete from detail_backfill_runs where id = ${runId}`;
     }
     for (const context of createdContexts.splice(0)) {
+      await sql`select graphile_worker.complete_jobs(array(
+        select id from graphile_worker.jobs where key like ${`nettiauto:%:${context.crawlRunId}:%`}
+      ))`;
       await sql`
         update source_search_queries
         set last_complete_crawl_run_id = null
@@ -112,6 +126,116 @@ describeDatabase("NettiautoCrawlExecution PostgreSQL scenarios", () => {
     });
     expect(evidence?.count).toBe(1);
     expect(queue.searchResultPages).toEqual([]);
+  });
+
+  it("resumes the failed page after an hour and preserves the five original attempts", async () => {
+    const context = await createRunningCrawl();
+    const queue = createRecordingQueue();
+    const start = Date.now();
+    let time = start;
+    let response = successfulEmptyPage(1, 3);
+    const execution = createNettiautoCrawlExecution({
+      sql, logger, config: workerConfig(), workQueue: queue, now: () => time,
+      source: createSource(async () => response),
+    });
+    await execution.collectSearchResultPage({ ...context, pageNumber: 1 }, jobContext());
+    const page = queue.searchResultPages.shift()!;
+    expect(page.pageNumber).toBe(2);
+    const detailKey = `nettiauto:detail:${context.crawlRunId}:1`;
+    await sql`select graphile_worker.add_job('crawl_nettiauto_detail_page',
+      queue_name := 'nettiauto', job_key := ${detailKey}, max_attempts := 3)`;
+    response = { ...blockedDetailPage(), status: 504, diagnostics: { server: "cloudflare" } };
+    for (let attemptNumber = 1; attemptNumber <= 4; attemptNumber++) {
+      await expect(execution.collectSearchResultPage(page, jobContext({ attemptNumber, maxAttempts: 5 })))
+        .rejects.toMatchObject({ failureReason: "http_504" });
+    }
+    response = { ...response, status: 500 };
+    await execution.collectSearchResultPage(page, jobContext({ attemptNumber: 5, maxAttempts: 5 }));
+    const [run] = await sql`select status, fetched_page_count from crawl_runs where id = ${context.crawlRunId}`;
+    expect(run).toEqual({ status: "running", fetched_page_count: 1 });
+    const [recovery] = await sql`select payload, run_at, max_attempts from graphile_worker._private_jobs
+      where key like ${`nettiauto:search-page:${context.crawlRunId}:%`}`;
+    time += 3_600_000;
+    expect(recovery).toEqual({
+      payload: { ...context, pageNumber: 2, recoveryAttempt: 1 },
+      run_at: new Date(time), max_attempts: 1,
+    });
+    const [detail] = await sql`select run_at, attempts, max_attempts from graphile_worker.jobs
+      where key = ${detailKey}`;
+    expect(detail).toEqual({ run_at: new Date(time), attempts: 0, max_attempts: 3 });
+    expect(await earliestDetailDispatch(sql, start)).toBe(time);
+    response = successfulEmptyPage(2, 3);
+    await execution.collectSearchResultPage(recovery!.payload, jobContext({ maxAttempts: 1 }));
+    expect(queue.searchResultPages).toEqual([
+      { ...context, pageNumber: 3, priority: 10, runAt: new Date(time) },
+    ]);
+    const evidence = await sql`select response_status from source_fetches
+      where crawl_run_id = ${context.crawlRunId} and page_number = 2 order by attempt_number`;
+    expect(evidence.map(row => row.response_status)).toEqual([504, 504, 504, 504, 500, 200]);
+  });
+
+  it("ends a sold crawl as partial after three hourly probes fail", async () => {
+    const context = await createRunningCrawl("sold");
+    const queue = createRecordingQueue();
+    let timeout = false;
+    const execution = createNettiautoCrawlExecution({
+      sql, logger, config: workerConfig(), workQueue: queue,
+      source: createSource(async () => {
+        if (timeout) throw new NettiautoSourceError("request_timeout", 30_000);
+        return successfulEmptyPage(1, 2);
+      }),
+    });
+    await execution.collectSearchResultPage({ ...context, pageNumber: 1 }, jobContext());
+    timeout = true;
+    await execution.collectSearchResultPage(
+      queue.searchResultPages[0]!, jobContext({ attemptNumber: 5, maxAttempts: 5 }),
+    );
+
+    vi.stubEnv("DATABASE_URL", testDatabaseUrl);
+    vi.stubEnv("CRAWLER_ENABLED", "true");
+    vi.stubEnv("CRAWLER_PAUSED", "false");
+    vi.stubEnv("CRAWLER_DELAY_MS", "0");
+    vi.stubEnv("CRAWLER_DELAY_JITTER_MS", "0");
+    vi.stubEnv("NETTIAUTO_SOURCE_TRANSPORT", "fetch");
+    const statuses = [502, 503, 504];
+    vi.stubGlobal("fetch", async () => new Response("Unavailable", { status: statuses.shift() }));
+    const task = createNettiautoGraphileTask("crawl_nettiauto_search_page");
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const [job] = await sql`
+        select id, run_at, payload from graphile_worker._private_jobs
+        where key like ${`nettiauto:search-page:${context.crawlRunId}:%`} and attempts < max_attempts
+      `;
+      expect(job?.payload).toEqual({ ...context, pageNumber: 2, recoveryAttempt: attempt });
+      expect(job!.run_at.getTime() - Date.now()).toBeGreaterThan(3_590_000);
+      await sql`select graphile_worker.reschedule_jobs(array[${job!.id}::bigint], run_at := now())`;
+      await runOnce({
+        connectionString: testDatabaseUrl,
+        taskList: { crawl_nettiauto_search_page: task },
+      });
+    }
+    const [run] = await sql`select status, failure_reason from crawl_runs where id = ${context.crawlRunId}`;
+    expect(run).toEqual({ status: "partial", failure_reason: "http_504" });
+    const evidence = await sql`select attempt_number, error_type from source_fetches
+      where crawl_run_id = ${context.crawlRunId} and page_number = 2 order by attempt_number`;
+    expect(evidence).toEqual([
+      { attempt_number: 5, error_type: "request_timeout" },
+      { attempt_number: 6, error_type: "http_502" },
+      { attempt_number: 7, error_type: "http_503" },
+      { attempt_number: 8, error_type: "http_504" },
+    ]);
+  });
+
+  it("keeps a Cloudflare 503 challenge out of outage recovery", async () => {
+    const context = await createRunningCrawl();
+    const execution = createNettiautoCrawlExecution({
+      sql, logger, config: workerConfig(), workQueue: createRecordingQueue(),
+      source: createSource(async () => ({ ...blockedDetailPage(), status: 503 })),
+    });
+    await expect(execution.collectSearchResultPage(
+      { ...context, pageNumber: 1 }, jobContext({ attemptNumber: 5, maxAttempts: 5 }),
+    )).rejects.toMatchObject({ failureReason: "http_503" });
+    const [run] = await sql`select status from crawl_runs where id = ${context.crawlRunId}`;
+    expect(run?.status).toBe("failed");
   });
 
   it("records retry evidence and fails the Crawl Run on the final Graphile attempt", async () => {
@@ -367,14 +491,15 @@ describeDatabase("NettiautoCrawlExecution PostgreSQL scenarios", () => {
     expect(fetchSearchResultPage).not.toHaveBeenCalled();
   });
 
-  async function createRunningCrawl() {
+  async function createRunningCrawl(kind: "current" | "sold" = "current") {
     const sourceSearchHash = `execution-${randomUUID()}`;
     const [sourceQuery] = await sql<{ id: string }[]>`
       insert into source_search_queries (
         source, vehicle_category, crawl_kind, entry_path, source_search_hash,
         query_params, enabled, priority, target_cadence_interval, notes
       ) values (
-        'nettiauto', 'passenger_car', 'current', '/vaihtoautot', ${sourceSearchHash},
+        'nettiauto', 'passenger_car', ${kind}, ${kind === "sold" ? "/hakutulokset" : "/vaihtoautot"},
+        ${sourceSearchHash},
         ${sql.json({ haku: sourceSearchHash })}, true, 10, interval '7 days',
         'NettiautoCrawlExecution integration test'
       )
@@ -386,7 +511,7 @@ describeDatabase("NettiautoCrawlExecution PostgreSQL scenarios", () => {
     const [crawlRun] = await sql<{ id: string }[]>`
       insert into crawl_runs (
         source, search_query_id, crawl_kind, vehicle_category, status, started_at
-      ) values ('nettiauto', ${sourceQuery.id}, 'current', 'passenger_car', 'running', now())
+      ) values ('nettiauto', ${sourceQuery.id}, ${kind}, 'passenger_car', 'running', now())
       returning id
     `;
     if (!crawlRun) {
@@ -479,11 +604,11 @@ function unavailableRedirectDetailPage(location: string, title: string): Nettiau
   };
 }
 
-function successfulEmptyPage(): NettiautoSourceResponse {
+function successfulEmptyPage(page = 1, total = 1): NettiautoSourceResponse {
   const body = JSON.stringify({
     total_ads: 0,
-    current_page: 1,
-    total_page: 1,
+    current_page: page,
+    total_page: total,
     ad_listing_data: "",
   });
   return {

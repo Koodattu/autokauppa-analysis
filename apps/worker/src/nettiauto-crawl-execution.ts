@@ -23,11 +23,20 @@ import {
   seedDefaultSourceSearchQueries,
 } from "@nettiauto/domain";
 import type { AppLogger } from "@nettiauto/logging";
-import type { CrawlWorkQueue } from "./crawl-work-queue";
+import {
+  earliestDetailDispatch,
+  scheduleSearchRecovery,
+  type CrawlWorkQueue,
+  type SearchPageCommand,
+} from "./crawl-work-queue";
 import type { ListingHeroImageArchiver } from "./hero-image-archiver";
 import {
   NETTIAUTO_DETAIL_PRIORITY_OFFSET,
+  NETTIAUTO_SEARCH_MAX_ATTEMPTS,
+  NETTIAUTO_SEARCH_MAX_RECOVERIES,
+  NETTIAUTO_SEARCH_RECOVERY_DELAY_MS,
   RetryableNettiautoFetchError,
+  isNettiautoOutage,
   isRetryableNettiautoHttpStatus,
   nettiautoRequestDelayMs,
   shouldPauseNettiautoSource,
@@ -51,9 +60,9 @@ export interface NettiautoCrawlExecution {
     context: CrawlJobContext,
   ): Promise<{ kind: "skipped" | "scheduled"; scheduledQueryCount: number }>;
   collectSearchResultPage(
-    input: { crawlRunId: string; sourceQueryId: string; pageNumber: number },
+    input: SearchPageCommand,
     context: CrawlJobContext,
-  ): Promise<{ kind: "skipped" | "stopped" | "continued" | "completed" }>;
+  ): Promise<{ kind: "skipped" | "stopped" | "continued" | "completed" | "deferred" }>;
   enrichDetailPage(
     input: {
       crawlRunId: string | null;
@@ -265,6 +274,29 @@ export function createNettiautoCrawlExecution(input: {
           sourceQuery.sourceSearchHash,
           sourceQuery.queryParams,
         );
+        const recoveryAttempt = command.recoveryAttempt ?? 0;
+        // Graphile starts each delayed job at attempt one. Fetch evidence is
+        // keyed by run, page and attempt across all jobs for the same page.
+        const attemptNumber = recoveryAttempt
+          ? NETTIAUTO_SEARCH_MAX_ATTEMPTS + recoveryAttempt
+          : context.attemptNumber;
+        const deferOutage = async (failureReason: string) => {
+          if (
+            context.attemptNumber < context.maxAttempts ||
+            recoveryAttempt >= NETTIAUTO_SEARCH_MAX_RECOVERIES ||
+            !isNettiautoOutage(failureReason)
+          ) {
+            return false;
+          }
+          const runAt = new Date(now() + NETTIAUTO_SEARCH_RECOVERY_DELAY_MS);
+          const retry = { ...command, recoveryAttempt: recoveryAttempt + 1 };
+          await scheduleSearchRecovery(input.sql, retry, sourceQuery.priority, runAt);
+          input.logger.warn(
+            { ...retry, failureReason, runAt },
+            "Nettiauto search page deferred after source outage",
+          );
+          return true;
+        };
         let response: NettiautoSourceResponse;
         try {
           response = await input.source.fetchSearchResultPage({
@@ -288,7 +320,7 @@ export function createNettiautoCrawlExecution(input: {
             vehicleCategory: sourceQuery.vehicleCategory,
             sourceUrl: pageUrl,
             pageNumber: command.pageNumber,
-            attemptNumber: context.attemptNumber,
+            attemptNumber,
             responseStatus: null,
             responseContentType: null,
             responseBodyShape: "unknown",
@@ -304,6 +336,9 @@ export function createNettiautoCrawlExecution(input: {
               pageNumber: command.pageNumber,
             }),
           });
+          if (await deferOutage(failureReason)) {
+            return { kind: "deferred" };
+          }
           throw new RetryableNettiautoFetchError(
             failureReason,
             `Nettiauto search request failed (${failureReason}).`,
@@ -323,7 +358,7 @@ export function createNettiautoCrawlExecution(input: {
             vehicleCategory: sourceQuery.vehicleCategory,
             sourceUrl: pageUrl,
             pageNumber: command.pageNumber,
-            attemptNumber: context.attemptNumber,
+            attemptNumber,
             responseStatus: response.status,
             responseContentType: response.contentType,
             responseBodyShape: response.bodyShape,
@@ -355,7 +390,7 @@ export function createNettiautoCrawlExecution(input: {
               durationMs: response.durationMs,
               failureReason,
             },
-            "Nettiauto search result fetch stopped crawl",
+            "Nettiauto search result fetch failed",
           );
           if (shouldPauseNettiautoSource(failureReason)) {
             const pausedUntil = await pauseSourceSearchQuery(input.sql, sourceQuery.id, {
@@ -374,6 +409,12 @@ export function createNettiautoCrawlExecution(input: {
             return { kind: "stopped" };
           }
           if (isRetryableNettiautoHttpStatus(response.status)) {
+            if (
+              response.diagnostics.classification !== "cloudflare_challenge" &&
+              await deferOutage(failureReason)
+            ) {
+              return { kind: "deferred" };
+            }
             throw new RetryableNettiautoFetchError(
               failureReason,
               `Nettiauto search request returned transient HTTP ${response.status}.`,
@@ -397,7 +438,7 @@ export function createNettiautoCrawlExecution(input: {
             vehicleCategory: sourceQuery.vehicleCategory,
             sourceUrl: pageUrl,
             pageNumber: command.pageNumber,
-            attemptNumber: context.attemptNumber,
+            attemptNumber,
             responseStatus: response.status,
             responseContentType: response.contentType,
             responseBodyShape: response.bodyShape,
@@ -454,7 +495,7 @@ export function createNettiautoCrawlExecution(input: {
           vehicleCategory: sourceQuery.vehicleCategory,
           sourceUrl: pageUrl,
           pageNumber: command.pageNumber,
-          attemptNumber: context.attemptNumber,
+          attemptNumber,
           responseStatus: response.status,
           responseContentType: response.contentType,
           responseBodyShape: response.bodyShape,
@@ -496,7 +537,9 @@ export function createNettiautoCrawlExecution(input: {
           detailCandidates.length,
           input.config.CRAWLER_DETAIL_MAX_PER_RUN,
         );
-        let detailDispatchAt = now();
+        let detailDispatchAt = detailJobCount > 0
+          ? await earliestDetailDispatch(input.sql, now())
+          : now();
         for (const [index, candidate] of detailCandidates.slice(0, detailJobCount).entries()) {
           if (index > 0) {
             detailDispatchAt += nettiautoRequestDelayMs(

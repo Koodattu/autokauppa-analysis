@@ -1,9 +1,14 @@
 export const NETTIAUTO_SEARCH_MAX_ATTEMPTS = 5;
+export const NETTIAUTO_SEARCH_MAX_RECOVERIES = 3;
+export const NETTIAUTO_SEARCH_RECOVERY_DELAY_MS = 60 * 60 * 1_000;
 export const NETTIAUTO_DETAIL_MAX_ATTEMPTS = 3;
 export const NETTIAUTO_DETAIL_BACKFILL_MAX_ATTEMPTS = 3;
 export const NETTIAUTO_DETAIL_PRIORITY_OFFSET = 100;
 
 const RETRYABLE_HTTP_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
+const OUTAGE_FAILURES = new Set([
+  "request_timeout", "http_408", "http_500", "http_502", "http_503", "http_504",
+]);
 const CIRCUIT_BREAKER_FAILURES = new Set([
   "blocked",
   "rate_limited",
@@ -23,6 +28,10 @@ export class RetryableNettiautoFetchError extends Error {
 
 export function isRetryableNettiautoHttpStatus(statusCode: number) {
   return RETRYABLE_HTTP_STATUSES.has(statusCode);
+}
+
+export function isNettiautoOutage(failureReason: string) {
+  return OUTAGE_FAILURES.has(failureReason);
 }
 
 export function shouldPauseNettiautoSource(failureReason: string) {

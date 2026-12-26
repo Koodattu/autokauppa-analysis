@@ -12,6 +12,7 @@ import { createLogger } from "@nettiauto/logging";
 import type { AddJobFunction, Task } from "graphile-worker";
 import { z } from "zod";
 import type { DetailPageOutcome } from "./nettiauto-crawl-execution";
+import { earliestDetailDispatch } from "./crawl-work-queue";
 import {
   NETTIAUTO_DETAIL_BACKFILL_MAX_ATTEMPTS,
   NETTIAUTO_DETAIL_PRIORITY_OFFSET,
@@ -586,7 +587,7 @@ async function pumpDetailBackfill(
   }
 
   const baseDispatchAt = Math.max(
-    Date.now(),
+    await earliestDetailDispatch(sql, Date.now()),
     run.nextDispatchAt ? new Date(run.nextDispatchAt).getTime() : Date.now(),
   );
   let scheduledCount = 0;

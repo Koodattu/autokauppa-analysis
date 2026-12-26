@@ -99,7 +99,7 @@ schedule_nettiauto_crawl
 
 crawl_nettiauto_search_page
   fetches and persists one Search Result Page
-  completes the Crawl Run or schedules the next page
+  completes the Crawl Run, schedules the next page or defers the failed page
   optionally schedules capped, lower-priority detail work
 
 crawl_nettiauto_detail_page
@@ -283,6 +283,14 @@ Network and transient source errors can retry with backoff. Parser schema errors
 should preserve the failed raw record or fetch metadata for diagnosis and should
 not cause an aggressive retry loop. Block and rate-limit signals should pause
 the source query.
+
+Current and sold search pages get five normal attempts. If the last attempt
+times out or returns HTTP 408, 500, 502, 503 or 504 without a Cloudflare
+challenge, the worker keeps the run open and retries that page once an hour,
+up to three times. Each retry has its own fetch record. Queued and new
+Nettiauto detail requests, including backfills, wait until the retry is due.
+A successful page resumes normal pagination. If recovery is exhausted the
+run ends as partial if any page succeeded, or failed otherwise.
 
 ## Detail Page Enrichment
 
