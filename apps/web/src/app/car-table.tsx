@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ListingTableItem } from "@/lib/api";
 import { formatCurrency, formatDate, formatKm, formatListingPrice } from "@/lib/format";
 import { CarPhoto } from "./car-photo";
+import { Icon } from "./ui-icon";
 import { SaveCar } from "./saved-workspace";
 
 type CarTableProps = {
@@ -39,7 +40,7 @@ export function CarTable({ cars, hrefFor, label, mixedPrices, historical, rowTar
                 <Link className="car-link" prefetch={false} href={hrefFor(car.listingId)} target={historical ? "_blank" : undefined}>
                   <CarPhoto eager={index === 0} src={car.thumbnailUrl} />
                   <span>
-                    <strong>{name}{historical ? " ↗" : ""}</strong>
+                    <strong>{name}{historical && <Icon name="external" />}</strong>
                     {car.location && <small>{car.location}</small>}
                   </span>
                 </Link>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ResearchResponse } from "@/lib/api";
 import { formatCurrency, formatKm, formatNumber } from "@/lib/format";
 import { researchHref } from "@/lib/research-navigation";
+import { GaugeMark, PriceGauge } from "../price-gauge";
 import type { WebSearchParams } from "@/lib/url-filter-navigation";
 
 export function YearMileage({ rows, params }: { rows: ResearchResponse["yearMileage"]; params: WebSearchParams }) {
@@ -15,9 +16,9 @@ export function YearMileage({ rows, params }: { rows: ResearchResponse["yearMile
   if (!years.length) return null;
   const selected = years.includes(year) ? year : years[0];
   const matches = rows.filter((row) => row.year === selected);
-  const peak = Math.max(...matches.map((row) => row.median ?? 0), 1);
+  const highest = Math.max(...matches.map((row) => row.p75 ?? 0), 1);
   return (
-    <section className="panel year-mileage">
+    <section className="section year-mileage">
       <div className="results-heading">
         <h3>Median by mileage</h3>
         <label>
@@ -34,8 +35,8 @@ export function YearMileage({ rows, params }: { rows: ResearchResponse["yearMile
           <thead>
             <tr>
               <th>Mileage</th>
-              <th>Median</th>
-              <th>Middle 50%</th>
+              <th><GaugeMark of="median" />Median</th>
+              <th><GaugeMark of="range" />Middle 50%</th>
               <th>Prices</th>
             </tr>
           </thead>
@@ -61,10 +62,10 @@ export function YearMileage({ rows, params }: { rows: ResearchResponse["yearMile
                   </td>
                   <td>
                     <b>{formatCurrency(row.median)}</b>
-                    <span style={{ width: ((row.median ?? 0) / peak) * 100 + "%" }} />
                   </td>
                   <td>
                     {formatCurrency(row.p25)}–{formatCurrency(row.p75)}
+                    <PriceGauge p25={row.p25} median={row.median} p75={row.p75} to={highest} />
                   </td>
                   <td>
                     {formatNumber(row.count)}

@@ -11,7 +11,7 @@ export default function MethodologyPage() {
     <main className="shell public-shell">
       <SiteHeader active="methodology" />
       <section className="page-heading"><h1>Data guide</h1></section>
-      <article className="panel methodology-content">
+      <article className="methodology-content">
         <section>
           <h2 id="sold">What do the two sold lines mean?</h2>
           <p><strong>Sold archive</strong> includes every matching priced listing in the last complete sold collection of each period. A car can appear in several periods.</p>

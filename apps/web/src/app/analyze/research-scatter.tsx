@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { ResearchResponse } from "@/lib/api";
 import { formatCompactNumber, formatCurrency, formatKm, formatNumber } from "@/lib/format";
+import { Icon } from "../ui-icon";
 import { researchListingHref } from "@/lib/research-navigation";
 import type { WebSearchParams } from "@/lib/url-filter-navigation";
 
@@ -63,7 +64,7 @@ export function PriceMileagePlot({ data, params = {} }: { data: Pick<ResearchRes
         </circle>;
       })}
     </svg></div>
-    {selected && <p className="research-note" role="status">Recorded in this view: <strong>{formatCurrency(selected.price)}</strong> · {formatKm(selected.mileage)} · model year {selected.year ?? "unknown"}. <Link href={researchListingHref(selected.listingId, params)} target="_blank">Open latest listing details ↗</Link></p>}
+    {selected && <p className="research-note" role="status">Recorded in this view: <strong>{formatCurrency(selected.price)}</strong> · {formatKm(selected.mileage)} · model year {selected.year ?? "unknown"}. <Link className="external-link" href={researchListingHref(selected.listingId, params)} target="_blank">Open latest listing details<Icon name="external" /></Link></p>}
     <details className="disclosure" onToggle={e => setExpanded(e.currentTarget.open)}><summary>Exact sampled points</summary>{expanded && <div className="table-scroll"><table className="data-table"><thead><tr><th scope="col">Model year</th><th scope="col">Mileage</th><th scope="col">Price</th><th scope="col">Inspect</th></tr></thead><tbody>{data.points.map((point) => <tr key={point.listingId}><td>{point.year ?? "Unknown"}</td><td>{formatKm(point.mileage)}</td><td>{formatCurrency(point.price)}</td><td><button className="secondary-button" aria-pressed={selectedId === point.listingId} onClick={() => setSelectedId(point.listingId)}>Select point</button></td></tr>)}</tbody></table></div>}</details>
   </>;
 }

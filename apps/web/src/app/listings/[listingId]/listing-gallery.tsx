@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import type { PublicListingDetailResponse } from "@/lib/api";
 import { availableListingGalleryImages } from "@/lib/listing-images";
+import { Icon } from "../../ui-icon";
 
 type GalleryImage = PublicListingDetailResponse["imageMetadata"][number];
 
@@ -58,13 +59,13 @@ export function ListingGallery({ images, title }: { images: GalleryImage[]; titl
         {availableImages.length > 1 ? (
           <div className="gallery-controls">
             <button type="button" onClick={() => move(-1)} aria-label="Previous image">
-              <Chevron direction="left" />
+              <Icon name="back" />
             </button>
             <span aria-live="polite">
               {activeIndex + 1} / {availableImages.length}
             </span>
             <button type="button" onClick={() => move(1)} aria-label="Next image">
-              <Chevron direction="right" />
+              <Icon name="next" />
             </button>
           </div>
         ) : null}
@@ -151,20 +152,5 @@ export function ListingGallery({ images, title }: { images: GalleryImage[]; titl
         ) : null}
       </dialog>
     </section>
-  );
-}
-
-function Chevron({ direction }: { direction: "left" | "right" }) {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path
-        d={direction === "left" ? "m12.5 4.5-5 5.5 5 5.5" : "m7.5 4.5 5 5.5-5 5.5"}
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.8"
-      />
-    </svg>
   );
 }

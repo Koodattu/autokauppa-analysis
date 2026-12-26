@@ -225,7 +225,7 @@ function PriceSeries({
                             <g
                               stroke="currentColor"
                               strokeWidth="2"
-                              fill={count(p, lane) < 5 ? "var(--panel)" : "currentColor"}
+                              fill={count(p, lane) < 5 ? "var(--background)" : "currentColor"}
                             >
                               {lane === "first-sold" ? (
                                 <path d="M0 -4.5 4.5 0 0 4.5 -4.5 0Z" />

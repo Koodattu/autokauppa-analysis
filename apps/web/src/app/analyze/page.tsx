@@ -100,6 +100,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
       (key) =>
         primary.query[key as keyof typeof primary.query] === comparison.query[key as keyof typeof comparison.query],
     );
+  const highestPrice = Math.max(research.summary.p75 ?? 0, compared?.summary.p75 ?? 0);
   const clearComparison = Object.fromEntries(Object.entries(params).filter(([key]) => !key.startsWith("compar")));
   return (
     <main className="shell public-shell">
@@ -131,6 +132,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
           data={research}
           params={params}
           id="primary-research"
+          highestPrice={highestPrice}
           title={compared ? "Primary group" : research.mode === "current" ? "Latest listings" : "Selected period"}
         >
           {compared && (
@@ -150,6 +152,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
             data={compared}
             params={comparisonParams(params)}
             id="comparison-research"
+            highestPrice={highestPrice}
             title="Comparison group"
           >
             <div className="research-editor" key={listingSearchUrlFilter.format(comparison.query).toString()}>
@@ -168,7 +171,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
         )}
       </div>
       {compared && (
-        <section className="panel comparison-section">
+        <section className="section comparison-section">
           <GroupDifference primary={research.summary} comparison={compared.summary} />
           <small>
             {sameVehicleFilters ? "Same filters" : "Different filters"} · The cars in each group can differ.

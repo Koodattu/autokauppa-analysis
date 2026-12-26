@@ -16,6 +16,7 @@ import { selectedFilterLabels } from "@/lib/market-scope";
 import { singleSearchParam, type WebSearchParams } from "@/lib/url-filter-navigation";
 import { PriceMileagePlot } from "./research-scatter";
 import { researchEvidenceCsv } from "@/lib/research-export";
+import { GaugeMark, PriceGauge } from "../price-gauge";
 import { ResultSort } from "../result-sort";
 
 export function ResearchSummary({
@@ -24,12 +25,15 @@ export function ResearchSummary({
   params,
   children,
   id,
+  highestPrice = data.summary.p75 ?? 0,
 }: {
   data: ResearchResponse;
   title: string;
   params: WebSearchParams;
   children?: ReactNode;
   id: string;
+  /** Compared groups pass the higher 75th percentile, so both gauges share one scale. */
+  highestPrice?: number;
 }) {
   const basis =
     data.coverage.includesSold || singleSearchParam(params.availability) === "sold"
@@ -42,7 +46,7 @@ export function ResearchSummary({
   const split = params.availability === "all" && data.summary.askingCount !== undefined;
   const date = data.mode === "historical" ? formatDate(data.observedTo) : formatDateTime(data.observedTo);
   return (
-    <section className="panel research-summary" id={id} tabIndex={-1} aria-label={title || "Selected prices"}>
+    <section className="section research-summary" id={id} tabIndex={-1} aria-label={title || "Selected prices"}>
       {title && <h2>{title}</h2>}
       {children}
       {data.mode === "historical" && !data.observedTo ? (
@@ -67,17 +71,25 @@ export function ResearchSummary({
             </>
           ) : (
             <div>
-              <dt>{basis}</dt>
+              <dt><GaugeMark of="median" />{basis}</dt>
               <dd>{formatCurrency(data.summary.median)}</dd>
             </div>
           )}
           <div>
-            <dt>{split ? "Middle 50% · combined" : "Middle 50%"}</dt>
+            <dt><GaugeMark of="range" />{split ? "Middle 50% · combined" : "Middle 50%"}</dt>
             <dd>
               {data.summary.p25 === null || data.summary.p75 === null
                 ? "–"
                 : `${formatCurrency(data.summary.p25)}–${formatCurrency(data.summary.p75)}`}
             </dd>
+            {data.summary.p75 !== null && (
+              <dd>
+                <PriceGauge p25={data.summary.p25} median={data.summary.median} p75={data.summary.p75} to={highestPrice * 1.25} />
+              </dd>
+            )}
+            {split && data.summary.median !== null && (
+              <small><GaugeMark of="median" />Combined median {formatCurrency(data.summary.median)}</small>
+            )}
           </div>
           {!split && (
             <div>
@@ -155,7 +167,6 @@ export function ResearchExploration({
   ] as const;
   // One shared scale lets every feature be compared with the others.
   const highest = Math.max(1, ...groups.flatMap(([, , rows]) => rows.map((row) => row.p75 ?? 0)));
-  const share = (price: number) => (price / highest) * 100;
   return (
     <section className="analysis-chapter" id="research-exploration">
       <h2>{comparing ? "Price factors for the primary group" : "What shapes the price?"}</h2>
@@ -168,7 +179,7 @@ export function ResearchExploration({
       )}
 
       <div className="two-columns">
-        <section className="panel">
+        <section className="section">
           <h3>Price distribution</h3>
           <div className="distribution-bars">
             {data.priceBands.map((band) => {
@@ -188,13 +199,13 @@ export function ResearchExploration({
             {!data.priceBands.length && <p>No priced listings in this scope.</p>}
           </div>
         </section>
-        <section className="panel">
+        <section className="section">
           <h3>Price versus mileage</h3>
           <PriceMileagePlot data={{ points: data.points, summary: data.summary }} params={params} />
         </section>
       </div>
-      <section className="panel feature-prices">
-        <h3>Median and middle 50% by feature</h3>
+      <section className="section feature-prices">
+        <h3><GaugeMark of="median" />Median and <GaugeMark of="range" />middle 50% by feature</h3>
         <div>
           {groups.map(([title, key, rows]) => (
             <section key={key}>
@@ -203,14 +214,7 @@ export function ResearchExploration({
                 {rows.map((row) => (
                   <li key={row.label}>
                     <Link href={researchHref(params, { [key]: row.label })}>{row.label}</Link>
-                    <span className="range-track" aria-hidden="true">
-                      {row.p25 !== null && row.p75 !== null && row.median !== null && (
-                        <>
-                          <span style={{ left: `${share(row.p25)}%`, width: `${share(row.p75) - share(row.p25)}%` }} />
-                          <i style={{ left: `${share(row.median)}%` }} />
-                        </>
-                      )}
-                    </span>
+                    <PriceGauge p25={row.p25} median={row.median} p75={row.p75} to={highest} />
                     <strong>{formatCurrency(row.median)}</strong>
                     <small>
                       {formatNumber(row.count)} {row.count === 1 ? "price" : "prices"}
@@ -245,7 +249,7 @@ export function ResearchEvidence({
   const evidenceId = comparison ? "comparison-evidence" : "research-evidence";
   const href = researchHref(params, { page: data.evidencePage }, comparison);
   return (
-    <section className="panel results" id={evidenceId} tabIndex={-1}>
+    <section className="section results" id={evidenceId} tabIndex={-1}>
       <div className="results-heading">
         <div>
           <h2>{comparison ? "Comparison listings" : "Matching listings"}</h2>

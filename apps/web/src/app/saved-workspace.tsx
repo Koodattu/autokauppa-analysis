@@ -124,7 +124,7 @@ export function SavedWorkspace() {
   const pathname = usePathname();
   const params = useSearchParams();
   const returnTo = `${pathname}${params.size ? `?${params}` : ""}#saved-workspace`;
-  return <section className="panel saved-workspace" id="saved-workspace" tabIndex={-1}><h2>Saved in this browser</h2>
+  return <section className="saved-workspace" id="saved-workspace" tabIndex={-1}><h2>Saved in this browser</h2>
 
     {saved.cars.length > 0 && <div className="saved-selection">
       <div><h3>Comparison selection · {saved.cars.length} / 4</h3>
@@ -138,8 +138,8 @@ export function SavedWorkspace() {
         : <Link className="button-link" href={compareHref(saved.cars.map((car) => car.id))}>Open comparison</Link>}
     </div>}
     <SavedCars cars={saved.shortlist} returnTo={returnTo} />
-    <div className="saved-views"><h3>Saved views · {saved.searches.length} / 12</h3>
-      {saved.searches.length ? <ul>{saved.searches.map((search) => <li key={search.href}><Link href={search.href}>{search.title}</Link> <button className="secondary-button" aria-label={`Remove saved view ${search.title}`} onClick={() => save({ ...saved, searches: saved.searches.filter((item) => item.href !== search.href) })}>Remove</button></li>)}</ul> : <p>Save an <Link href="/analyze">analysis</Link> or <Link href="/listings">search</Link> to return to its filters and observation dates.</p>}
+    <div className={saved.searches.length ? "saved-views" : "saved-views saved-empty"}><h3>Saved views · {saved.searches.length} / 12</h3>
+      {saved.searches.length ? <ul>{saved.searches.map((search) => <li key={search.href}><Link href={search.href}>{search.title}</Link> <button className="secondary-button" aria-label={`Remove saved view ${search.title}`} onClick={() => save({ ...saved, searches: saved.searches.filter((item) => item.href !== search.href) })}>Remove</button></li>)}</ul> : <><p>Choose Save view on Research or Listings to keep its filters and dates.</p><Link className="button-link secondary-button" href="/analyze">Research prices</Link></>}
     </div>
 
     {error && <p role="status">{error}</p>}
@@ -172,11 +172,14 @@ function SavedCars({ cars, returnTo }: { cars: SavedState["shortlist"]; returnTo
   const pending = !current || current.attempt !== attempt;
   function refresh() { setAttempt((value) => value + 1); }
 
-  return <div className="saved-cars">
+  return <div className={cars.length ? "saved-cars" : "saved-cars saved-empty"}>
     <div className="saved-section-heading"><h3>Saved cars · {cars.length} / {MAX_SAVED_CARS}</h3>
-      {cars.length > 0 && current && !current.error && <button className="secondary-button" disabled={pending} onClick={refresh}>Refresh evidence</button>}
+      {cars.length > 0 && <div className="heading-actions">
+        {current && !current.error && <button className="secondary-button" disabled={pending} onClick={refresh}>Refresh evidence</button>}
+        <Link className="button-link secondary-button" href="/listings">Find cars</Link>
+      </div>}
     </div>
-    {!cars.length ? <p>Choose Save car while <Link href="/listings">browsing listings</Link>.</p> : <>
+    {!cars.length ? <><p>Choose Save car on a listing to keep it here.</p><Link className="button-link secondary-button" href="/listings">Find cars</Link></> : <>
       <p className="muted">Actual sale prices are unknown.</p>
       <div role="status">{pending ? <p>{current?.items.length ? "Refreshing latest evidence… Previously loaded observations remain visible." : "Loading latest evidence…"}</p>
         : current.error ? <p>{current.items.length ? "Refresh failed. Showing previously loaded observations." : "Latest evidence could not be loaded. Your saved cars are still here."} <button className="secondary-button" onClick={refresh}>Retry</button></p> : null}</div>

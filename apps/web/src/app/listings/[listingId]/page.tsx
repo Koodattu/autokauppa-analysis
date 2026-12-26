@@ -21,7 +21,9 @@ import {
 import { SiteHeader } from "../../site-header";
 import { ListingGallery } from "./listing-gallery";
 import { LazyListingHistoryChart } from "./lazy-listing-history-chart";
+import { GaugeMark, PriceGauge } from "../../price-gauge";
 import { SaveCar } from "../../saved-workspace";
+import { Icon } from "../../ui-icon";
 import { RetryButton } from "../../retry-button";
 
 type PageProps = {
@@ -67,7 +69,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
       <SiteHeader active="listings" />
 
       <nav className="breadcrumb" aria-label="Breadcrumb">
-        <Link href={listingsHref}><span aria-hidden="true">‹ </span>{returnLabel}</Link>
+        <Link href={listingsHref}><Icon name="back" />{returnLabel}</Link>
       </nav>
 
       <section className="page-heading">
@@ -87,7 +89,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
               rel="nofollow noreferrer"
               target="_blank"
             >
-              Open on Nettiauto <span aria-hidden="true">↗</span>
+              Open on Nettiauto<Icon name="external" />
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           ) : null}
@@ -118,7 +120,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
           </dl>
           {!data.imageMetadata.length && <small className="muted">No images observed</small>}
         </aside>
-        <section className="panel history-panel" id="history">
+        <section className="section history-panel" id="history">
           <h2>Price history</h2>
           <p className="muted">
             {data.history.length === 500 ? "Latest " : ""}{formatNumber(data.history.length)} {data.history.length === 1 ? "observation" : "observations"}
@@ -163,7 +165,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
       <MarketContext context={data.marketContext} returnTo={listingsHref} />
 
       {detailGroups.length > 0 ? (
-        <section id="specs" className="panel spec-groups" aria-label="Vehicle details">
+        <section id="specs" className="section spec-groups" aria-label="Vehicle details">
           {detailGroups.map((group) => (
             <section key={group.title}>
               <h2>{group.title}</h2>
@@ -181,7 +183,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
       ) : null}
 
       {details?.equipmentGroups?.length ? (
-        <section className="panel">
+        <section className="section">
           <h2>Equipment</h2>
           <div className="equipment-groups">
             {details.equipmentGroups.map((group) => (
@@ -199,7 +201,7 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
       ) : null}
 
       {details?.sellerNotes ? (
-        <section className="panel seller-notes">
+        <section className="section seller-notes">
           <h2>Seller notes</h2>
           <p>{details.sellerNotes}</p>
         </section>
@@ -215,7 +217,7 @@ function MarketContext({ context, returnTo }: { context: PublicListingDetailResp
       ? "price on sold listings"
       : "price";
   return (
-    <section id="peers" className="panel market-context-panel" aria-labelledby="market-context-title">
+    <section id="peers" className="section market-context-panel" aria-labelledby="market-context-title">
       <h2 id="market-context-title">Comparable cars</h2>
       <p className="muted">{context.cohortDescription}. This car is excluded.</p>
       <dl className="figures">
@@ -247,18 +249,16 @@ function PricePosition({ context, price }: { context: PublicListingDetailRespons
   const difference = price - context.medianPriceEur;
   const low = Math.min(price, context.priceP25Eur ?? price) * 0.9;
   const high = Math.max(price, context.priceP75Eur ?? price) * 1.1;
-  const position = (value: number) => (value - low) / Math.max(1, high - low) * 100;
   return <div className="price-position">
     <p className="price-verdict">{difference === 0
       ? "Same as the comparable median"
       : <><strong>{formatCurrency(Math.abs(difference))} {difference > 0 ? "above" : "below"}</strong> the comparable median</>}</p>
-    <div className="price-position-bar" role="img" aria-label={`This listing ${formatCurrency(price)}. Middle 50% ${formatCurrency(context.priceP25Eur)} to ${formatCurrency(context.priceP75Eur)}. Median ${formatCurrency(context.medianPriceEur)}.`}>
-      <span className="price-position-range" style={{ left: `${position(context.priceP25Eur ?? price)}%`, width: `${position(context.priceP75Eur ?? price) - position(context.priceP25Eur ?? price)}%` }} /><span className="price-position-median" style={{ left: `${position(context.medianPriceEur)}%` }} /><span className="price-position-target" style={{ left: `${position(price)}%` }} />
-    </div>
-    <ul className="price-position-key" aria-hidden="true">
-      <li><i className="price-position-target" />This car</li>
-      <li><i className="price-position-median" />Median {formatCurrency(context.medianPriceEur)}</li>
-      <li><i className="price-position-range" />Middle 50%</li>
+    <PriceGauge p25={context.priceP25Eur} median={context.medianPriceEur} p75={context.priceP75Eur} price={price} from={low} to={high}
+      label={`This listing ${formatCurrency(price)}. Middle 50% ${formatCurrency(context.priceP25Eur)} to ${formatCurrency(context.priceP75Eur)}. Median ${formatCurrency(context.medianPriceEur)}.`} />
+    <ul className="gauge-key" aria-hidden="true">
+      <li><GaugeMark of="car" />This car</li>
+      <li><GaugeMark of="median" />Median {formatCurrency(context.medianPriceEur)}</li>
+      <li><GaugeMark of="range" />Middle 50% {formatPriceRange(context.priceP25Eur, context.priceP75Eur)}</li>
     </ul>
     <p>Based on <a href="#peers">{formatNumber(context.sampleSize)} comparable prices</a>. Equipment and condition can explain differences.</p>
   </div>;
@@ -395,8 +395,5 @@ function statusTone(availability: string) {
   if (availability === "sold") {
     return "warning";
   }
-  if (availability === "active" || availability === "current") {
-    return "default";
-  }
-  return "neutral";
+  return "default";
 }

@@ -14,7 +14,7 @@ import { HomeSearch } from "./home-search";
 import { ListingLookupForm } from "./listing-lookup-form";
 import { ResearchHistory } from "./analyze/research-history";
 import type { PageSearchParams } from "./market-filter-form";
-
+import { GaugeMark, PriceGauge } from "./price-gauge";
 import { RetryButton } from "./retry-button";
 
 export default async function Home({ searchParams }: { searchParams: Promise<PageSearchParams> }) {
@@ -47,6 +47,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
   }
   const [overview, research, filters] = data;
   const peak = Math.max(1, ...research.priceBands.map(({ count }) => count));
+  const highestModelPrice = Math.max(1, ...research.models.map((model) => model.p75 ?? 0));
   return (
     <main className="shell public-shell">
       <SiteHeader active="overview" />
@@ -54,35 +55,36 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
         <h1>Used car prices in Finland</h1>
         <p>Last seen {formatDate(overview.updatedAt)}</p>
       </section>
-      <div className="home-tasks">
-        <section className="panel">
+      <div className="panel home-tasks">
+        <section>
           <h2>Find prices by model</h2>
           <HomeSearch filters={filters} />
         </section>
-        <section className="panel">
+        <section>
           <h2>Check a listing’s price</h2>
-          <ListingLookupForm />
+          <ListingLookupForm secondary />
         </section>
       </div>
       <div className="market-pulse">
         <Suspense
           fallback={
-            <div className="panel price-loading" role="status">
+            <div className="price-loading" role="status">
               Loading price history…
             </div>
           }
         >
           <MarketHistory />
         </Suspense>
-        <aside className="panel market-facts" aria-label="Market overview">
+        <aside className="market-facts" aria-label="Market overview">
           <h2>Current listings</h2>
           <dl>
             <div className="lead-fact">
-              <dt>Median asking price</dt>
+              <dt><GaugeMark of="median" />Median asking price</dt>
               <dd><Link href="/analyze?availability=current">{formatCurrency(overview.median)}</Link></dd>
+              <dd><PriceGauge p25={overview.p25} median={overview.median} p75={overview.p75} to={(overview.p75 ?? 0) * 1.25} /></dd>
             </div>
             <div>
-              <dt>Middle 50%</dt>
+              <dt><GaugeMark of="range" />Middle 50%</dt>
               <dd>{formatCurrency(overview.p25)}–{formatCurrency(overview.p75)}</dd>
             </div>
             <div>
@@ -112,7 +114,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
         </aside>
       </div>
       <div className="market-breakdown">
-        <section className="panel">
+        <section className="section">
           <h2>Most listed models</h2>
           <p>Current asking prices</p>
           {research.models.length ? (
@@ -121,7 +123,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
                 <tr>
                   <th scope="col">Model</th>
                   <th scope="col" className="number">Prices</th>
-                  <th scope="col" className="number">Median</th>
+                  <th scope="col" className="number"><GaugeMark of="median" />Median</th>
+                  <th scope="col" className="spread"><GaugeMark of="range" />Middle 50%</th>
                 </tr>
               </thead>
               <tbody>
@@ -140,6 +143,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
                       {model.count < 5 && <small>Small sample</small>}
                     </td>
                     <td className="number"><strong>{formatCurrency(model.median)}</strong></td>
+                    <td className="spread">
+                      <PriceGauge
+                        p25={model.p25}
+                        median={model.median}
+                        p75={model.p75}
+                        to={highestModelPrice}
+                        label={`${formatCurrency(model.p25)} to ${formatCurrency(model.p75)}`}
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -148,7 +160,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
             <p>No models with recorded prices.</p>
           )}
         </section>
-        <section className="panel">
+        <section className="section">
           <h2>Browse by budget</h2>
           <p>{formatNumber(research.summary.count)} current listings with an asking price</p>
           <div className="distribution-bars">
@@ -179,7 +191,7 @@ async function MarketHistory() {
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     return (
-      <section className="panel">
+      <section className="trend">
         <h2>Price history unavailable</h2>
         <RetryButton />
       </section>

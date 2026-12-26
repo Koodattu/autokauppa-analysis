@@ -3,100 +3,95 @@ version: "alpha"
 name: "Nettiauto Analytics"
 description: "A calm market-analysis workspace that turns observed vehicle listings into clear, trustworthy comparisons."
 colors:
-  primary: "#155bc3"
-  primary-strong: "#124eaa"
-  primary-soft: "#e6efff"
-  background: "#edf1f6"
+  primary: "#1d4fb8"
+  primary-hover: "#163f96"
+  primary-strong: "#17479e"
+  primary-soft: "#e3eafa"
+  background: "#f4f4f5"
   surface: "#ffffff"
-  ink: "#0f2033"
-  muted: "#46586b"
-  soft: "#e8eef5"
-  line: "#cdd7e3"
-  control-border: "#7c8fa4"
-  warning: "#9e5508"
-  warning-soft: "#fff3e0"
-  danger: "#b32922"
-  danger-soft: "#fff0ee"
-  chart-asking: "#155bc3"
-  chart-sold: "#be5017"
-  chart-history-neutral: "#46586b"
-  chart-grid: "#cdd7e3"
-  chart-axis: "#46586b"
+  ink: "#18181a"
+  muted: "#56565b"
+  soft: "#e9e9eb"
+  line: "rgb(24 24 26 / 12%)"
+  control-border: "#85858b"
+  warning: "#8a4b0c"
+  warning-soft: "#f8ecdb"
+  danger: "#b3261e"
+  danger-soft: "#fae8e6"
+  chart-asking: "#1d4fb8"
+  chart-sold: "#ad5216"
+  chart-first-sold: "#26766a"
+  gauge-range: "#84848b"
+  gauge-track: "#dcdcdf"
+  chart-history-neutral: "#56565b"
+  chart-grid: "rgb(24 24 26 / 12%)"
+  chart-axis: "#56565b"
 typography:
+  lead-figure:
+    fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "40px"
+    fontWeight: 500
+    lineHeight: 1.1
+    letterSpacing: "-0.02em"
   display:
-    fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-    fontSize: "30px"
-    fontWeight: 700
+    fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "28px"
+    fontWeight: 500
     lineHeight: 1.15
-    letterSpacing: "-0.02em"
-  headline:
-    fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-    fontSize: "18px"
-    fontWeight: 700
+    letterSpacing: "-0.01em"
+  chapter:
+    fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "24px"
+    fontWeight: 500
     lineHeight: 1.3
-    letterSpacing: "-0.02em"
-  data-title:
-    fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-    fontSize: "21px"
-    fontWeight: 700
-    lineHeight: 1.15
-    letterSpacing: "-0.02em"
+  headline:
+    fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "18px"
+    fontWeight: 500
+    lineHeight: 1.3
   body:
-    fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
+    fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.5
   control:
-    fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
+    fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
     fontSize: "15px"
-    fontWeight: 700
+    fontWeight: 500
     lineHeight: 1
-  field-label:
-    fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-    fontSize: "12px"
-    fontWeight: 750
+  small:
+    fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 400
     lineHeight: 1.5
-    letterSpacing: "0.02em"
-  data-label:
-    fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-    fontSize: "11px"
-    fontWeight: 800
-    lineHeight: 1.5
-    letterSpacing: "0.05em"
 rounded:
-  focus: "6px"
-  control: "7px"
-  standard: "8px"
-  tooltip: "9px"
-  nav: "10px"
+  small: "4px"
+  control: "8px"
   panel: "12px"
-  dialog: "14px"
-  pill: "999px"
 spacing:
   micro: "4px"
-  compact: "6px"
   small: "8px"
-  control: "10px"
   medium: "12px"
   large: "16px"
-  panel: "18px"
-  section: "24px"
+  panel: "20px"
+  section: "32px"
+  columns: "48px"
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.surface}"
     typography: "{typography.control}"
-    rounded: "{rounded.standard}"
+    rounded: "{rounded.control}"
     padding: "0 16px"
     height: "44px"
   button-primary-hover:
-    backgroundColor: "{colors.primary-strong}"
+    backgroundColor: "{colors.primary-hover}"
     textColor: "{colors.surface}"
   button-secondary:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     typography: "{typography.control}"
-    rounded: "{rounded.standard}"
+    rounded: "{rounded.control}"
     padding: "0 16px"
     height: "44px"
   input:
@@ -104,20 +99,20 @@ components:
     textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
-    padding: "8px 10px"
-    height: "42px"
+    padding: "8px 12px"
+    height: "44px"
   panel:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.panel}"
     padding: "20px"
   badge-default:
-    backgroundColor: "{colors.primary-soft}"
-    textColor: "{colors.primary-strong}"
-    typography: "{typography.data-label}"
-    rounded: "{rounded.pill}"
-    padding: "2px 9px"
-    height: "25px"
+    backgroundColor: "{colors.soft}"
+    textColor: "{colors.ink}"
+    typography: "{typography.small}"
+    rounded: "{rounded.small}"
+    padding: "0 8px"
+    height: "24px"
   nav-active:
     textColor: "{colors.ink}"
     typography: "{typography.control}"
@@ -132,7 +127,7 @@ components:
 
 The interface is a calm analytical workspace that brings a broad vehicle market into progressively sharper focus. Filters, charts, coverage signals, and Listings form one continuous investigation: start wide, narrow deliberately, understand the pattern, then inspect the evidence beneath it.
 
-Information density is welcome when it earns its place. The system uses cool neutral surfaces, one restrained blue interaction color, compact type, tabular numerals, and familiar controls so the interface disappears into the task. It rejects marketplace clutter and advertising, intimidating financial-terminal density, decorative SaaS-dashboard styling, and charts that hide uncertainty or demand statistical expertise.
+Information density is welcome when it earns its place. The world is the registration plate and the dashboard gauge: neutral graphite surfaces, off-white text, one plate blue, compact type, tabular numerals, and familiar controls so the interface disappears into the task. It rejects marketplace clutter and advertising, intimidating financial-terminal density, decorative SaaS-dashboard styling, and charts that hide uncertainty or demand statistical expertise.
 
 Desktop and mobile are equally real product surfaces. Public pages use up to 1360px. Layout changes structurally at 1100px, 960px, 650px and 400px: two-column areas stack, the car table becomes a compact list, and controls remain reachable. Filters respond to their own width. Motion is brief state feedback, normally 150ms, with reduced-motion preferences honored globally.
 
@@ -146,77 +141,76 @@ Desktop and mobile are equally real product surfaces. Public pages use up to 136
 
 ## Colors
 
-The palette is a cool neutral field with one evidence-bearing blue accent and semantic colors reserved for coverage and failure states.
+The palette is neutral graphite with one plate-blue accent and semantic colors reserved for coverage and failure states.
 
 ### Primary
 
-- **Evidence Blue** (#155bc3): Primary actions, current selections, asking-price series, and live state indicators.
-- **Deep Evidence Blue** (#124eaa): Hovered actions, strong links, and high-emphasis interactive text.
-- **Evidence Wash** (#e6efff): Selected or positive state backgrounds that need emphasis without saturation.
+- **Plate Blue** (#1d4fb8, dark #3f6fd8): The primary action, the current selection and focus.
+- **Plate Blue, text** (#17479e, dark #8fb0f7): Selected text, the active tab line and, in dark mode, the asking-price series.
+- **Plate Wash** (#e3eafa, dark #232c40): Background of a selected item only.
 
 ### Secondary
 
-- **Coverage Amber** (#9e5508): Incomplete or cautionary coverage states.
-- **Coverage Wash** (#fff3e0): Background for warning states and observed-sold qualifications.
-- **Observed-Sold Orange** (#be5017): The sold-price chart series, kept distinct from asking-price blue.
-- **Failure Red** (#b32922): Errors and destructive operational states only.
-- **Failure Wash** (#fff0ee): Error-state backgrounds with readable dark red text.
+- **Coverage Amber** (#8a4b0c): Incomplete or cautionary coverage states.
+- **Coverage Wash** (#f8ecdb): Background for warning states and observed-sold qualifications.
+- **Observed-Sold Orange** (#ad5216): The sold-price chart series, kept distinct from asking-price blue.
+- **Failure Red** (#b3261e): Errors and destructive operational states only.
+- **Failure Wash** (#fae8e6): Error-state backgrounds with readable dark red text.
 
 ### Neutral
 
-- **Data Canvas** (#edf1f6): The page background and lowest visual layer.
-- **Working Surface** (#ffffff): Panels, controls, active navigation, and overlays.
-- **Market Ink** (#0f2033): Primary text and the darkest brand mark.
-- **Quiet Slate** (#46586b): Supporting text, axes, timestamps, and metadata.
-- **Soft Field** (#e8eef5): Secondary neutral layer for grouped controls and low-emphasis areas.
-- **Structure Line** (#cdd7e3): Dividers and structural boundaries.
-- **Control Border** (#7c8fa4): Input edges, at least 3:1 against the panel in both themes.
-- **History Slate** (#46586b): Neutral historical chart series.
-- **Chart Grid** (#cdd7e3): Low-contrast chart guides that never compete with data.
+- **Data Canvas** (#f4f4f5, dark #141415): The page background and lowest visual layer.
+- **Working Surface** (#ffffff, dark #1b1b1d): Panels, controls, active navigation, and overlays.
+- **Market Ink** (#18181a, dark #ededee): Primary text and the darkest brand mark.
+- **Quiet Grey** (#56565b, dark #a8a8ad): Supporting text, axes, timestamps, and metadata.
+- **Soft Field** (#e9e9eb, dark #28282b): Secondary neutral layer for grouped controls and low-emphasis areas.
+- **Structure Line** (text color at 12%): Dividers and structural boundaries.
+- **Control Border** (#85858b, dark #6e6e74): Input edges, at least 3:1 against the panel in both themes.
+- **History Grey** (#56565b, dark #a8a8ad): Neutral historical chart series.
+- **Chart Grid** (text color at 12%): Low-contrast chart guides that never compete with data.
 
 ### Public Implementation Tokens
 
-The root theme follows the system until a visitor chooses light or dark mode. The shared tokens in `globals.css` pair each light color with its dark equivalent. Use `--on-accent` for text on primary actions. The root theme owns semantic aliases for repeated interface and chart roles. Components consume these names rather than repeating literals: `--row-hover`, `--public-border-control`, `--public-chart-asking`, `--public-chart-sold`, `--public-chart-first-sold`, `--public-chart-history`, `--public-chart-grid`, and `--public-chart-axis`. `public.css` owns public layout and components; `globals.css` owns tokens, base controls and administrative layout.
+The root theme follows the system until a visitor chooses light or dark mode. The shared tokens in `globals.css` pair each light color with its dark equivalent. Use `--on-accent` for text on primary actions. The root theme owns semantic aliases for repeated interface and chart roles. Components consume these names rather than repeating literals: `--row-hover`, `--public-border-control`, `--public-chart-asking`, `--public-chart-sold`, `--public-chart-first-sold`, `--public-chart-history`, `--public-chart-grid`, `--public-chart-axis`, `--gauge-track`, and `--gauge-range`. `public.css` owns public layout and components; `globals.css` owns tokens, base controls and administrative layout.
 
 ### Named Rules
 
-**The Evidence Blue Rule.** Evidence Blue identifies action, selection, or meaningful state. It is never ambient decoration and should remain visually scarce.
+**The Plate Blue Rule.** Plate Blue identifies action, selection, or meaningful state. It is never ambient decoration and should remain visually scarce: one filled blue button per form, and links are underlined text in the surrounding color. Bars, dots and gauge bands are neutral grey.
 
 **The Coverage Is Content Rule.** Warning and danger colors communicate data quality or failure, never visual variety. Every semantic color must be paired with explicit text or structure so meaning never depends on hue alone.
 
 ## Typography
 
-**Display Font:** Inter (with ui-sans-serif and the operating-system sans stack)
-**Body Font:** Inter (with ui-sans-serif and the operating-system sans stack)
-**Label/Mono Font:** The same sans stack with tabular numerals for data
+**Font:** IBM Plex Sans, a variable font loaded through `next/font` and served from the site. The build downloads it from Google Fonts.
 
-**Character:** One utilitarian sans voice keeps headings, filters, tables, charts, and metadata coherent. Inter is declared but not currently bundled, so the rendered type normally comes from the system fallback; do not assume Inter-specific metrics until the font is explicitly loaded.
+**Character:** Exact and plain-spoken. One family for everything, including figures.
 
 ### Hierarchy
 
-- **Display** (weight 700, 30px desktop / 25px mobile, line-height 1.15): Page-level headings only; fixed product scales, balanced wrapping, and restrained tracking keep them legible and predictable.
-- **Headline** (weight 700, 19px; 16px for a subsection): Section and panel headings.
-- **Data Title** (weight 700, 21px, line-height 1.15): Primary metric values with tabular numerals.
-- **Body** (weight 400, 15px, line-height 1.5): Explanations, controls, and general content; prose should remain within roughly 65–75 characters per line.
-- **Supporting Text** (weight 400–650, 13px / 0.8125rem; 14px / 0.875rem for applied scope): Status explanations, compact control labels and scope summaries beside the evidence.
-- **Field Label** (weight 600, 13px): Sentence-case field labels and compact metadata.
-- **Data Label** (weight 600, 13px, sentence case): Table headings on public pages. The uppercase 11px style remains only in administration.
+Seven sizes: 40, 28, 24, 18, 15 and 13px, plus 16px for form fields on phones. Two weights: 400 and 500. Only the wordmark uses 600.
+
+- **Lead figure** (500, 40px): The one price a page answers with.
+- **Display** (500, 28px; 24px on phones): Page headings.
+- **Chapter** (500, 24px): A group of sections, and the values above a chart.
+- **Headline** (500, 18px; 15px for a subsection): Section headings and prices in lists.
+- **Body** (400, 15px, line-height 1.5): Text, controls and tables. Prose stays within about 72 characters.
+- **Small** (400, 13px): Field labels, table headings, axes and metadata. Always sentence case.
 
 ### Named Rules
 
-**The One Voice Rule.** Use one sans family across the product. Hierarchy comes from weight, size, spacing, and numeric treatment—not a decorative display face.
+**The One Voice Rule.** Use one sans family across the product. Hierarchy comes from size, color and spacing, not from heavier weights or a display face.
 
 **The Numbers Hold Still Rule.** Prices, counts, mileage, timestamps, and axis values always use tabular numerals so comparisons do not jitter.
 
 ## Elevation
 
-Depth is quiet and structural. The cool Data Canvas establishes the base layer; white Working Surfaces use a fine ring and shallow ambient shadow to define bounded work areas. Hover adds only a small increase in lift. Deep shadows are reserved for true overlays such as the gallery dialog, never ordinary panels or buttons.
+A panel holds controls or one answer: the filters, the price of a listing, an empty list. Everything else is a section on the page, separated by space and a hairline. Dark mode uses surface steps and hairlines instead of shadows.
 
 ### Shadow Vocabulary
 
-- **Surface Boundary** (`0 0 0 1px rgb(0 0 0 / 6%), 0 1px 2px -1px rgb(0 0 0 / 6%), 0 2px 5px rgb(0 0 0 / 4%)`): Default filter, metric, chart, table, login, and panel separation.
-- **Surface Hover** (`0 0 0 1px rgb(0 0 0 / 9%), 0 1px 2px -1px rgb(0 0 0 / 8%), 0 4px 10px rgb(0 0 0 / 6%)`): Interactive secondary surfaces only.
-- **Dialog Overlay** (`0 24px 80px rgb(0 0 0 / 45%)`): Native dialog overlays against a dark backdrop only.
+- **Surface Boundary** (`--shadow-border`): Panels and secondary buttons.
+- **Surface Hover** (`--shadow-border-hover`): Secondary buttons on hover.
+- **Floating** (`0 0 0 1px` line plus `0 8px 24px` at 12–16% black): Menus, tooltips and the comparison tray.
 
 ### Named Rules
 
@@ -231,34 +225,34 @@ Components are dense, familiar, and precise. Their visual personality comes from
 ### Buttons
 
 - **Shape:** Compact rounded rectangle (8px) with a 44px minimum height and 16px horizontal padding.
-- **Primary:** Evidence Blue background, white text, a Deep Evidence Blue edge, and 700-weight type.
-- **Hover / Focus / Active:** Deep Evidence Blue on hover; a 3px blue focus outline with 2px offset; 150ms state transitions; a restrained 0.96 pressed scale.
+- **Primary:** Plate Blue background, white text, and 500-weight type.
+- **Hover / Focus / Active:** A darker blue on hover; a 3px blue focus outline with 2px offset; 150ms transitions on the shared `--ease` curve; a 0.98 pressed scale.
 - **Secondary:** White Working Surface with Market Ink and the Surface Boundary shadow; hover uses Surface Hover.
 - **Disabled:** Neutral fill and text, no pointer action, and no pressed transform.
 
 ### Status Badges
 
-- **Style:** Compact label with a 6px radius, 22px minimum height and 12px sentence-case text. Administration keeps the uppercase pill.
-- **State:** Evidence Wash and Deep Evidence Blue for default/current; Coverage Wash and Coverage Amber for caution; Failure Wash and Failure Red for error; every state retains a text label.
+- **Style:** Compact label with a 4px radius, 24px height and 13px sentence-case text, in administration too.
+- **State:** Neutral for default/current; Coverage Wash and Coverage Amber for caution; Failure Wash and Failure Red for error; every state retains a text label.
 
 ### Cards / Containers
 
 - **Corner Style:** Gently curved working surfaces (12px).
 - **Background:** White Working Surface on the Data Canvas.
 - **Shadow Strategy:** Surface Boundary at rest; ordinary containers do not float higher.
-- **Border:** Dividers use Structure Line; never add colored side stripes as decoration.
-- **Internal Padding:** 16px for filter rows, 18–20px for charts and general panels, and 24px only for focused states such as login or page errors. Snapshot values share one bounded strip instead of becoming separate cards.
+- **Border:** Sections use a hairline above them, not a frame; never add colored side stripes as decoration.
+- **Internal Padding:** 20px, 16px on phones, and 24px for login, page errors and empty lists. Snapshot values share one bounded strip instead of becoming separate cards.
 
 ### Inputs / Fields
 
-- **Style:** White field, 1px neutral stroke, 7px radius, 42px minimum height, and 8px by 10px padding.
-- **Focus:** Evidence Blue border plus a 3px translucent blue focus ring.
+- **Style:** White field, 1px neutral stroke, 8px radius, 44px minimum height, and 8px by 12px padding. Selects and pickers share one chevron.
+- **Focus:** Plate Blue border plus a 3px translucent blue focus ring.
 - **Error / Disabled:** Semantic text must explain failures; disabled fields use a neutral surface and retain legible labels. Placeholder copy must meet body-text contrast expectations.
 - **Grouping:** The filter form stays visible above its results. Listings show make, model, years, price and maximum mileage; Research shows make, model, years and availability. Everything else, including observation dates, sits behind More filters. Applied filters that are hidden appear as labels beside Reset. Sorting applies on change, stays beside the results and survives filter resets. Reset changes only the edited group. Applying returns to its result; evidence paging and listing returns stay at their source table.
 
 ### Navigation
 
-- **Style:** Text tabs on the header line, with an Evidence Blue underline for the active destination. Check a listing and Data guide sit with the theme switch as tools, not destinations.
+- **Style:** Text tabs on the header line, with an Plate Blue underline for the active destination. Check a listing and Data guide sit with the theme switch as tools, not destinations.
 - **Responsive behavior:** Below 960px the four destinations take their own row. The Data guide becomes an icon with an accessible name. Administrative navigation appears only inside the admin context and never in the public header.
 
 ### Market Snapshot and Coverage
@@ -270,9 +264,17 @@ Components are dense, familiar, and precise. Their visual personality comes from
 - **Listing detail:** The price and its position among comparable cars come first. Draw a history chart only when the price changed; otherwise say that it stayed the same.
 - **Interpretation:** A concise computed market signal may precede a trend chart, but it must state the observed window, latest sample, and a vehicle-mix caveat.
 
+### Price Gauge
+
+The signature detail. `price-gauge.tsx` is the only way a price spread is drawn: a track, the middle 50% shaded, a tick at the median, and a blue dot for one car. It appears on Market, Research, listing pages and Check a listing. The matching symbol sits beside the label it explains. Gauges shown together share one scale.
+
+### Icons
+
+One line set in `ui-icon.tsx`, 18px with a 1.5 stroke, in the color of the text beside it. Never type an arrow or chevron as a character.
+
 ### Data Visualizations
 
-- **Series:** Asking price uses Evidence Blue, prices shown on observed-sold listings use Observed-Sold Orange, and counts or neutral history use slate. Observed-sold values are listing evidence, never described as confirmed transaction prices. Do not encode two concepts with color alone.
+- **Series:** Asking price uses Plate Blue, prices shown on observed-sold listings use Observed-Sold Orange, and counts, distributions and neutral history use grey. Observed-sold values are listing evidence, never described as confirmed transaction prices. Do not encode two concepts with color alone.
 - **Context:** Every chart carries a plain-language title, unit, time scope, Sample Size or coverage context where relevant, and an accessible summary or exact-data table when practical.
 - **Interaction:** Tooltips reveal precise values without hiding the overall pattern. Legends sit near the data and wrap on narrow screens.
 - **Loading / Empty:** Use skeletons for loading and explanatory empty states that help users adjust scope or understand missing evidence.
@@ -290,7 +292,7 @@ Components are dense, familiar, and precise. Their visual personality comes from
 
 - **Do** make the primary comparison or trend understandable before exposing secondary detail.
 - **Do** keep freshness, Sample Size, completeness, and data source visible near the result they qualify.
-- **Do** use Evidence Blue for action, selection, or asking-price evidence—not decoration.
+- **Do** use Plate Blue for action, selection, or asking-price evidence—not decoration.
 - **Do** pair color with labels, line styles, position, or table values so charts remain understandable without color perception.
 - **Do** preserve the broad-to-specific path from market overview to make, model, segment, and underlying Listings.
 - **Do** use semantic HTML, visible focus, adequate touch targets, reduced-motion handling, and chart summaries or data tables as the lightweight accessibility baseline.

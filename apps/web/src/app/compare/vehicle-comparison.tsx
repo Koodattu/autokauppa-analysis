@@ -46,7 +46,7 @@ export function VehicleComparison({ cars }: { cars: PublicListingDetailResponse[
     ["Comparable median", (car) => `${formatCurrency(car.marketContext.medianPriceEur)} (${car.marketContext.sampleSize} prices${car.marketContext.sampleSize < 5 ? ", small sample" : ""})`],
   ];
   const visibleRows = rows.filter(([, value]) => !differences || new Set(cars.map(value)).size > 1);
-  return <section className="panel" id="car-comparison"><div className="comparison-controls"><label><input type="checkbox" checked={differences} disabled={cars.length < 2} onChange={(e) => updateView({ differences: e.target.checked })} /> Show differences only</label>
+  return <section className="section" id="car-comparison"><div className="comparison-controls"><label><input type="checkbox" checked={differences} disabled={cars.length < 2} onChange={(e) => updateView({ differences: e.target.checked })} /> Show differences only</label>
     <label>Reference car <select value={reference} onChange={(e) => updateView({ reference: e.target.value })}>{cars.map((car) => <option key={car.listing.listingId} value={car.listing.listingId}>{car.listing.make} {car.listing.model} {car.listing.yearModel} · {formatListingPrice(car.listing.askingPriceEur ?? car.listing.observedSoldPriceEur)}</option>)}</select></label>
     <ContinueComparison cars={cars.map((car) => ({ id: car.listing.listingId, title: `${car.listing.make} ${car.listing.model} ${car.listing.yearModel ?? ""}`.trim().slice(0, 200) }))} />
     <ShareLink href={href} /></div>

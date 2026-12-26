@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import { IBM_Plex_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { APP_LOCALE } from "@/lib/format";
 import "./globals.css";
 import "./public.css";
 import { ComparisonTray } from "./saved-workspace";
+
+const plex = IBM_Plex_Sans({ subsets: ["latin"], variable: "--font-plex" });
 
 export const metadata: Metadata = {
   title: {
@@ -23,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang={APP_LOCALE} suppressHydrationWarning>
+    <html lang={APP_LOCALE} className={plex.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: `try{const t=localStorage.getItem('nettiauto-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}` }} />
       </head>

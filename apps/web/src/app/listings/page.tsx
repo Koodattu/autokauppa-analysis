@@ -58,7 +58,7 @@ export default async function ListingsPage({ searchParams }: PageProps) {
 
       <MarketFilterForm key={navigation.queryString} action="/listings" filters={filters} params={params} variant="listings" />
 
-      <section id="listing-results" className="panel results" aria-label="Listings">
+      <section id="listing-results" className="section results" aria-label="Listings">
         <div className="results-heading">
           <div>
             <h2>{formatNumber(listings.pagination.totalItems)} {listings.pagination.totalItems === 1 ? "listing" : "listings"}</h2>

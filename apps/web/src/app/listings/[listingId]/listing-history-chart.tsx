@@ -59,7 +59,7 @@ export function ListingHistoryChart({ history }: { history: HistoryRow[] }) {
             axisLine={false}
             tickLine={false}
             minTickGap={28}
-            tick={{ fill: "var(--public-chart-axis)", fontSize: 11 }}
+            tick={{ fill: "var(--public-chart-axis)", fontSize: 13 }}
           />
           <YAxis
             domain={["auto", "auto"]}
@@ -68,7 +68,7 @@ export function ListingHistoryChart({ history }: { history: HistoryRow[] }) {
             axisLine={false}
             tickLine={false}
             width={88}
-            tick={{ fill: "var(--public-chart-axis)", fontSize: 11 }}
+            tick={{ fill: "var(--public-chart-axis)", fontSize: 13 }}
           />
           <Tooltip content={(props) => <HistoryTooltip {...props} />} />
           {!distance && <Line
@@ -77,7 +77,7 @@ export function ListingHistoryChart({ history }: { history: HistoryRow[] }) {
             name="Asking price"
             stroke="var(--public-chart-asking)"
             strokeWidth={2.5}
-            dot={{ r: 3, fill: "var(--panel)", stroke: "var(--public-chart-asking)", strokeWidth: 2 }}
+            dot={{ r: 3, fill: "var(--background)", stroke: "var(--public-chart-asking)", strokeWidth: 2 }}
             connectNulls={false}
             isAnimationActive={false}
           />}
