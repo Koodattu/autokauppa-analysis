@@ -84,17 +84,17 @@
 
 /* Key figures: one strip across the page, led by the price sticker. */
 .kpis { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; font-variant-numeric: tabular-nums; }
-.kpis > div { display: flex; flex: 1 1 136px; flex-direction: column; justify-content: center; min-width: 0; min-height: 84px; padding: 10px 16px; border-radius: 10px; background: var(--panel); }
+.kpis > div { display: flex; flex: 1 1 120px; flex-direction: column; justify-content: center; min-width: 0; min-height: 84px; padding: 10px 16px; border-radius: 10px; background: var(--panel); }
 .kpis dt { color: var(--muted); font-size: 13px; }
 .kpis dd { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
 .kpis a { text-decoration-thickness: 2px; }
 .kpis small { color: var(--muted); font-size: 13px; }
-.kpis > .kpi-spread { flex: 2 1 260px; }
+.kpis > .kpi-spread { flex: 2 1 232px; }
 .kpis .price-gauge { margin: 8px 0 4px; }
 .kpis > .kpi-sold { background: var(--public-chart-sold); color: var(--on-sold); }
 .kpis > .kpi-sold :is(dt, small) { color: inherit; }
 .sticker, .kpis > .sticker { background: var(--sticker); color: var(--on-sticker); }
-.kpis > .sticker { flex: 1.3 1 192px; }
+.kpis > .sticker { flex: 1.3 1 176px; }
 .kpis .sticker :is(dt, small) { color: inherit; }
 .kpis .sticker dd { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 .kpis .sticker a { text-decoration: none; }
@@ -142,8 +142,8 @@
   .rail :is(.criteria, .extra-fields) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rail .criteria > *, .rail .criteria > .field-pair { grid-column: 1 / -1; }
   /* The column has room for every filter, so none are tucked away. */
-  .rail:not(.comparing) .extra-fields { display: grid; }
-  .rail:not(.comparing) :is(.applied-filters, button[aria-expanded]) { display: none; }
+  .rail:not(.comparing) > :not(.car-search) .extra-fields { display: grid; }
+  .rail:not(.comparing) > :not(.car-search) :is(.applied-filters, button[aria-expanded]) { display: none; }
   .rail input[type="date"] { padding-inline: 6px; font-size: 13px; }
   .rail .form-actions > button[type="submit"] { flex: 1 1 100%; min-height: 40px; }
 }
@@ -152,31 +152,31 @@
 .panes { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
 .panes > *, .exploration > * { grid-column: 1 / -1; }
 .exploration { display: contents; }
+/* Two panes sharing one column, or side by side when they get a row of their own. */
+.pane-stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr)); grid-auto-rows: auto; gap: 12px; min-width: 0; }
 .exploration-heading { padding-top: 8px; }
 .exploration-heading h2 { font-size: 18px; }
 .research-scope { margin: 4px 0 0; color: var(--muted); overflow-wrap: anywhere; }
 @container (min-width: 760px) {
-  .price-spread, .price-mileage { grid-column: span 6; }
+  .exploration > :is(.price-spread, .price-mileage) { grid-column: span 6; }
 }
 @container (min-width: 1040px) {
   .panes > .trend:not(.paired) { grid-column: span 8; }
-  .panes > .trend:not(.paired) ~ .price-spread, .trend:not(.paired) + .exploration > .price-spread { grid-column: span 4; }
-  .trend:not(.paired) + .exploration > .price-mileage { grid-column: span 5; }
-  .trend:not(.paired) + .exploration > .feature-prices { grid-column: span 7; order: 1; }
-  .trend:not(.paired) + .exploration > .price-matrix { order: 2; }
-  .market-panes > :is(.market-models, .feature-prices) { grid-column: span 6; }
-  .market-panes > .feature-prices { order: 1; }
-  .market-panes > .price-matrix { order: 2; }
+  .trend:not(.paired) + .exploration > .price-spread { grid-column: span 4; }
+  .trend:not(.paired) + .thirds > :is(.price-mileage, .model-prices, .pane-stack) { grid-column: span 6; }
+  .trend:not(.paired) + .thirds > .price-matrix { order: 1; }
+  .market-panes > .trend:not(.paired), .market-panes > .model-prices { grid-column: span 6; }
   .trend.paired { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (min-width: 1400px) {
-  .panes > .trend:not(.paired) { grid-column: span 6; }
-  .panes > .trend:not(.paired) ~ .price-spread, .trend:not(.paired) + .exploration > :is(.price-spread, .price-mileage) { grid-column: span 3; }
   .panes .price-matrix, .trend:not(.paired) + .exploration > .price-matrix { grid-column: span 7; order: 0; }
-  .trend:not(.paired) + .exploration > .feature-prices, .trend.paired + .exploration > .feature-prices { grid-column: span 5; order: 1; }
-  .market-panes > .trend:not(.paired) { grid-column: span 5; }
-  .market-panes > .market-models { grid-column: span 4; }
-  .market-panes > .feature-prices { grid-column: span 5; order: 1; }
+  .panes .pane-stack, .trend:not(.paired) + .exploration > .pane-stack { grid-column: span 5; }
+  .market-panes > .trend:not(.paired) { grid-column: span 7; }
+  .market-panes > .model-prices { grid-column: span 5; }
+  .panes > .trend:not(.paired):has(+ .thirds) { grid-column: span 6; }
+  .trend:not(.paired) + .thirds > :is(.price-spread, .price-mileage) { grid-column: span 3; }
+  .panes > .trend:not(.paired):has(+ .thirds > .model-prices) { grid-column: span 5; }
+  .trend:not(.paired) + .thirds > .model-prices { grid-column: span 4; }
 }
 
 /* Tables */
@@ -191,26 +191,42 @@
 .pane table :is(th, td):last-child { padding-right: 0; }
 .pane .spread { width: 28%; min-width: 96px; padding-left: 12px; }
 .pane .sparse :is(td, a) { color: var(--muted); }
+/* A logo or symbol before a name, so rows are found by shape. */
+.with-mark { display: inline-flex; align-items: center; gap: 10px; }
+.make-logo { display: inline-grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 6px; background: var(--soft); color: var(--foreground); font-weight: 600; }
+.make-logo i { width: 72%; height: 72%; background: currentColor; mask-position: center; mask-repeat: no-repeat; mask-size: contain; }
+.feature-icon { flex-shrink: 0; width: 24px; height: 24px; color: var(--muted); }
+.feature-icon .icon { width: 24px; height: 24px; }
+.with-mark:hover .feature-icon { color: var(--foreground); }
+h1:has(.make-logo) { display: flex; align-items: center; gap: 12px; }
+h1 .make-logo { width: 36px; height: 36px; background: var(--panel); font-size: 18px; }
 .group-row th { padding-top: 12px; border-bottom-color: var(--public-border-control); color: var(--foreground); font-weight: 600; }
 .public-shell tbody .group-row:hover { background: none; }
 .feature-prices { container-type: inline-size; }
+.model-prices { container-type: inline-size; }
+@container (max-width: 480px) { .model-prices .spread { display: none; } }
 @container (max-width: 560px) { .wide-only { display: none; } }
-@container (max-width: 400px) { .feature-prices .spread { min-width: 48px; } }
+@container (max-width: 400px) {
+  .feature-prices .spread { display: none; }
+  .public-shell .feature-prices :is(th, td) { padding-inline: 4px; }
+  .feature-prices .with-mark { gap: 6px; }
+}
 
 /* Price by year and mileage: a map of medians, darkest where furthest from the median. */
 .price-matrix { display: flex; flex-direction: column; }
 .price-matrix > .table-scroll { flex: 1; }
-.price-matrix.roomy table { height: 100%; }
-.price-matrix.roomy a { align-content: center; height: 100%; min-height: 44px; }
+.price-matrix table { height: 100%; }
+.price-matrix.roomy a { align-content: center; min-height: 44px; }
 .public-shell .price-matrix small { color: inherit; font-size: 12px; }
 .price-matrix table { border-collapse: separate; border-spacing: 2px; font-variant-numeric: tabular-nums; }
 .price-matrix :is(th, td) { padding: 0; border: 0; text-align: center; }
 .price-matrix thead th { padding-bottom: 4px; font-size: 12px; }
-.price-matrix th:first-child { position: sticky; left: 0; z-index: 1; width: 48px; background: var(--panel); text-align: left; }
+.price-matrix th:first-child { position: sticky; left: 0; z-index: 1; width: 44px; background: var(--panel); text-align: left; }
 .price-matrix tbody th { color: var(--foreground); font-size: 14px; }
 .price-matrix tbody tr:hover { background: none; }
-.price-matrix td { min-width: 60px; }
-.price-matrix a { display: grid; place-items: center; min-height: 28px; border-radius: 4px; text-decoration: none; }
+.price-matrix td { min-width: 56px; font-size: 13px; }
+@media (pointer: coarse) { .price-matrix a { min-height: 32px; } }
+.price-matrix a { display: grid; place-items: center; height: 100%; min-height: 24px; border-radius: 4px; text-decoration: none; }
 .price-matrix a:not(.tone) { background: var(--soft); }
 .price-matrix a.sparse { color: var(--muted); }
 .price-matrix a.sparse.tone { background: color-mix(in oklab, var(--tone) calc(var(--tone-strength) * 0.12% + 5%), var(--panel)); }
@@ -228,10 +244,45 @@
 .distribution-bars a:hover > span:first-child { text-decoration: underline; }
 .distribution-bars a:hover .distribution-track > span { filter: brightness(1.12); }
 
+.rail .distribution-bars a { grid-template-columns: 116px 1fr 44px; gap: 8px; font-size: 13px; }
+
+/* Cards: cars with a photo, models and makes with a logo */
+.car-cards, .model-cards, .make-grid, .make-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+:is(.car-cards, .model-cards, .make-grid) a { text-decoration: none; }
+.car-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.car-cards a { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.car-cards .listing-thumbnail { width: 100%; height: auto; margin-bottom: 4px; border-radius: 6px; aspect-ratio: 1.5; }
+.car-cards li:not(:has(.listing-thumbnail)) a::before { margin-bottom: 4px; border-radius: 6px; background: var(--soft); aspect-ratio: 1.5; content: ""; }
+.car-name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.car-cards a:hover .car-name { text-decoration: underline; }
+.car-facts { color: var(--muted); font-size: 13px; }
+.car-price { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; }
+.car-price strong { font-size: 16px; }
+.price-drop { padding: 1px 6px; border-radius: 4px; background: color-mix(in oklab, var(--cheaper) 28%, var(--panel)); font-size: 13px; font-weight: 500; }
+.cuts-loading { display: grid; place-items: center; min-height: 240px; color: var(--muted); }
+@container (min-width: 760px) { .car-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 1400px) { .car-cards { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.model-cards { grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
+.model-cards a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 0 12px; height: 100%; padding: 12px; border-radius: 8px; background: var(--soft); font-variant-numeric: tabular-nums; }
+.model-cards .make-logo { grid-row: span 2; align-self: center; width: 44px; height: 44px; background: var(--panel); font-size: 20px; }
+.model-cards span:not([class]) { grid-column: 2 / -1; font-weight: 600; }
+.model-cards strong { font-size: 18px; }
+.model-cards small { color: var(--muted); font-size: 13px; }
+.model-cards .price-gauge { grid-column: 1 / -1; margin-top: 12px; }
+@container (max-width: 480px) { .model-cards { gap: 8px; } .model-cards .price-gauge { display: none; } }
+.make-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.make-grid a { display: grid; justify-items: center; gap: 6px; padding: 16px 4px 12px; border-radius: 8px; font-size: 14px; text-align: center; }
+.make-grid .make-logo { width: 52px; height: 52px; background: none; }
+.make-grid .make-logo i { width: 100%; height: 100%; }
+:is(.make-grid, .model-cards) a:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+.make-grid a:hover { background: var(--accent-soft); }
+.make-list { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 4px 12px; padding-top: 8px; }
+
 /* Price and mileage */
 .price-mileage { display: flex; flex-direction: column; }
 .scatter-frame { display: flex; flex: 1; container-type: inline-size; min-height: 260px; padding: 8px 12px 44px 52px; }
-.research-scatter { display: block; width: 100%; height: auto; overflow: visible; }
+.scatter-plot { position: relative; flex: 1; }
+.research-scatter { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
 .research-scatter text { fill: var(--muted); font-size: 12px; }
 .research-scatter circle { fill: var(--public-chart-asking); fill-opacity: 0.65; cursor: pointer; }
 .research-scatter circle.tone { fill: color-mix(in oklab, var(--tone) calc(var(--tone-strength) * 0.7% + 30%), var(--gauge-range)); fill-opacity: 0.85; }
@@ -255,15 +306,23 @@
 .sold { color: var(--public-chart-sold); }
 .first-sold { color: var(--public-chart-first-sold); }
 .price-series i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--series); }
-.price-keys .asking { --series: var(--public-chart-asking); }
-.price-keys .sold { --series: var(--public-chart-sold); }
-.price-keys .first-sold { --series: var(--public-chart-first-sold); }
+.asking { --series: var(--public-chart-asking); }
+.sold { --series: var(--public-chart-sold); }
+.first-sold { --series: var(--public-chart-first-sold); }
 .price-series .sold i { border-radius: 0; }
 .price-series .first-sold i { border-radius: 0; transform: rotate(45deg); }
 .trend-frame { position: relative; flex: 1; min-height: 210px; margin: 20px 20px 36px 68px; }
 .trend-plot, .trend-plot > svg, .trend-frame input { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .trend-frame input { margin: 0; padding: 0; opacity: 0; cursor: crosshair; }
 .trend-frame:focus-within { outline: 2px solid var(--accent); outline-offset: 6px; }
+/* Values at the cursor. The tip turns to the other side past the middle and stays inside the plot. */
+.chart-tip { position: absolute; top: clamp(56px, var(--y), 100% - 56px); left: min(var(--x) + 14px, 100% - 180px); z-index: 2; display: grid; gap: 4px; width: max-content; max-width: 260px; padding: 8px 12px; border-radius: 8px; background: var(--panel); box-shadow: 0 0 0 1px var(--public-border-control), 0 8px 24px rgb(0 0 0 / 24%); color: var(--foreground); font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; transform: translateY(-50%); }
+.chart-tip.before { right: min(100% - var(--x) + 14px, 100% - 180px); left: auto; }
+.chart-tip b small { margin-left: 8px; font-weight: 400; }
+.chart-tip > span { display: grid; color: var(--foreground); grid-template-columns: 8px 1fr auto; align-items: baseline; column-gap: 8px; }
+.chart-tip > span > strong { font-size: 15px; }
+.chart-tip small { color: var(--muted); }
+.chart-tip > span > small { grid-column: 2 / -1; text-align: right; }
 .gridline { position: absolute; width: 100%; border-top: 1px solid var(--line); }
 .gridline span, .tick { position: absolute; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .gridline span { right: calc(100% + 10px); transform: translateY(-55%); }
@@ -459,6 +518,10 @@
   .site-nav .icon { display: none; }
   .workbench { grid-template-columns: minmax(0, 1fr); padding-top: 12px; }
   .rail { position: static; }
+  /* Above the prices, the budgets shrink to a list without bars. */
+  .rail .distribution-bars { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 24px; }
+  .rail .distribution-bars a { grid-template-columns: 1fr auto; min-height: 32px; }
+  .rail .distribution-track { display: none; }
   .lookup-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
   .lookup-page { grid-template-columns: minmax(0, 1fr); }
   .skeleton-filter { height: 180px; }

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { memo, useState, type ReactNode } from "react";
+import { memo, useState, type CSSProperties, type ReactNode } from "react";
 import type { AnalyticsTimeSeriesResponse } from "@/lib/api";
 import { formatCurrency, formatDate, formatMonthDay, formatMonthYear, formatNumber } from "@/lib/format";
+import { fromDay, periodEnd, priceOnDay, toDay } from "@/lib/price-history";
 import { researchHref } from "@/lib/research-navigation";
 import type { WebSearchParams } from "@/lib/url-filter-navigation";
 
@@ -28,11 +29,7 @@ function price(p: Point, lane: Lane, average: boolean) {
 
 function periodHref(params: WebSearchParams, series: Series, point: Point, comparison: boolean) {
   const { interval, from, to } = series.appliedFilters;
-  const end = new Date(point.bucket + "T00:00:00Z");
-  if (interval === "month") end.setUTCMonth(end.getUTCMonth() + 1);
-  else end.setUTCDate(end.getUTCDate() + (interval === "week" ? 7 : 1));
-  end.setUTCDate(end.getUTCDate() - 1);
-  const last = end.toISOString().slice(0, 10);
+  const last = periodEnd(point.bucket, interval);
   return (
     researchHref(
       params,
@@ -65,11 +62,14 @@ export function ResearchHistory({
   primary,
   comparison,
   params,
+  collectedTo = null,
   overview = false,
 }: {
   primary: Series;
   comparison: Series | null;
   params: WebSearchParams;
+  /** Latest collection, so an unfinished period ends there and not in the future. */
+  collectedTo?: string | null;
   overview?: boolean;
 }) {
   const groups = comparison ? [primary, comparison] : [primary];
@@ -102,6 +102,7 @@ export function ResearchHistory({
           series={series}
           compare={index === 1}
           params={params}
+          collectedTo={collectedTo}
           average={average}
           low={low}
           high={high}
@@ -117,6 +118,7 @@ function PriceSeries({
   series,
   compare,
   params,
+  collectedTo,
   average,
   low,
   high,
@@ -126,17 +128,24 @@ function PriceSeries({
   series: Series;
   compare: boolean;
   params: WebSearchParams;
+  collectedTo: string | null;
   average: boolean;
   low: number;
   high: number;
 }) {
   const { marketOverTime: rows, appliedFilters: filters } = series;
   const { interval, availability } = filters;
-  const [cursor, setCursor] = useState<number | null>(null);
-  const index = Math.min(cursor ?? rows.length - 1, rows.length - 1);
-  const row = rows[index];
+  const [cursor, setCursor] = useState<{ day: number; top: number } | null>(null);
   const lanes = priceLanes(series);
-  const x = (i: number) => (rows.length === 1 ? 50 : (i * 100) / (rows.length - 1));
+  // A period's price comes from its last collection, so its point sits at the end of the period.
+  const latest = [collectedTo?.slice(0, 10), filters.to].filter((date) => date !== undefined).sort()[0];
+  const days = rows.map((p) => {
+    const end = periodEnd(p.bucket, interval);
+    return toDay(latest && latest < end ? (latest > p.bucket ? latest : p.bucket) : end);
+  });
+  const start = days[0] ?? 0;
+  const length = (days.at(-1) ?? 0) - start;
+  const x = (day: number) => (length ? ((day - start) * 100) / length : 50);
   const y = (value: number) => 100 - ((value - low) * 100) / (high - low);
   const short = interval === "month" ? formatMonthYear : formatMonthDay;
   const ticks = rows.length <= 7
@@ -146,7 +155,7 @@ function PriceSeries({
   const lines = lanes.map((lane) => {
     const points = rows.flatMap((p, i) => {
       const value = price(p, lane, average);
-      return value === null ? [] : [{ value, i, p }];
+      return value === null ? [] : [{ value, i, p, day: days[i] }];
     });
     const first = points[0],
       last = points.at(-1);
@@ -154,26 +163,38 @@ function PriceSeries({
       first && last && first.i !== last.i && count(first.p, lane) >= 5 && count(last.p, lane) >= 5
         ? (last.value / first.value - 1) * 100
         : null;
-    return { lane, points, first, delta };
+    return { lane, points, first, last, delta };
   });
   const sparse = lines.some(({ lane, points }) => points.some(({ p }) => count(p, lane) < 5));
   const gaps = lines.some(({ points }) => points.some(({ i }, j) => j && points[j - 1].i < i - 1));
   const showData = lines.some((line) => line.points.length);
+  const recorded = days.filter((_, i) => lines.some((line) => line.points.some((point) => point.i === i)));
+  const day = cursor?.day ?? start + length;
+  const period = rows[days.indexOf(day)];
+  const dayTitle = period ? (interval === "week" ? "Week of " : "") + label(period.bucket) : formatDate(fromDay(day));
+  const readings = lines.flatMap(({ lane, points }) => {
+    const reading = priceOnDay(points, day);
+    return reading
+      ? [{ lane, value: reading.value, note: reading.estimated ? "estimate" : priceCount(count(period, lane)) }]
+      : [];
+  });
+  const onlyEstimates = readings.every(({ note }) => note === "estimate");
+
+  function moveTo(ratio: number, top: number) {
+    // Close to a recorded price, show that price and not the estimate for the day beside it.
+    const near = recorded.find((d) => Math.abs(x(d) - ratio * 100) < 1.2);
+    setCursor({ day: near ?? start + Math.round(ratio * length), top });
+  }
 
   return (
     <section className="pane chart-panel price-series" id={compare ? "comparison-history" : "primary-history"}>
       <div className="pane-head">
         <h2>{title}</h2>
-        {row && <span className="pane-meta">{interval === "week" && "Week of "}{label(row.bucket)}</span>}
-        {row && (row.includesCurrentRun || row.includesSoldRun) && (
-          <Link prefetch={false} href={periodHref(params, series, row, compare)}>View period</Link>
-        )}
         {controls}
       </div>
-      {row && (
+      {showData && (
         <div className="price-keys">
-          {lines.map(({ lane, first, delta }) => {
-            const value = price(row, lane, average);
+          {lines.map(({ lane, first, last, delta }) => {
             const name = <><i />{names[lane]}</>;
             return (
               <div key={lane} className={lane}>
@@ -185,8 +206,8 @@ function PriceSeries({
                     {interval === "month" ? formatMonthYear(first.p.bucket) : formatMonthDay(first.p.bucket)}
                   </b>
                 )}</span>
-                <strong>{value === null ? valueLabel(row, lane, average).slice(2) : formatCurrency(Math.round(value))}</strong>
-                {value !== null && <small>{formatNumber(count(row, lane))} {count(row, lane) === 1 ? "price" : "prices"}</small>}
+                <strong>{last ? formatCurrency(Math.round(last.value)) : "No prices"}</strong>
+                {last && <small>{priceCount(count(last.p, lane))}</small>}
               </div>
             );
           })}
@@ -203,23 +224,23 @@ function PriceSeries({
             <svg width="100%" height="100%">
               {lines.map(({ lane, points }) => (
                 <g className={lane} key={lane}>
-                  {points.map(({ value, i, p }, j) => {
+                  {points.map(({ value, i, p, day }, j) => {
                     const prev = points[j - 1];
                     const boundary = prev?.i !== i - 1 || points[j + 1]?.i !== i + 1;
                     return (
                       <g key={i}>
                         {prev && (
                           <line
-                            x1={x(prev.i) + "%"}
-                            x2={x(i) + "%"}
+                            x1={x(prev.day) + "%"}
+                            x2={x(day) + "%"}
                             y1={y(prev.value) + "%"}
                             y2={y(value) + "%"}
                             stroke="currentColor"
                             strokeWidth="2.5"
                           />
                         )}
-                        {(points.length < 60 || i === index || boundary || count(p, lane) < 5) && (
-                          <svg x={x(i) + "%"} y={y(value) + "%"} width="1" height="1" overflow="visible">
+                        {(points.length < 60 || boundary || count(p, lane) < 5) && (
+                          <svg x={x(day) + "%"} y={y(value) + "%"} width="1" height="1" overflow="visible">
                             <g
                               stroke="currentColor"
                               strokeWidth="2"
@@ -230,7 +251,7 @@ function PriceSeries({
                               ) : lane === "sold" ? (
                                 <rect x="-3.5" y="-3.5" width="7" height="7" />
                               ) : (
-                                <circle r={i === index ? 5 : 3} />
+                                <circle r={3} />
                               )}
                             </g>
                           </svg>
@@ -240,14 +261,23 @@ function PriceSeries({
                   })}
                 </g>
               ))}
-              <line
-                x1={x(index) + "%"}
-                x2={x(index) + "%"}
-                y1="0"
-                y2="100%"
-                stroke="var(--muted)"
-                opacity="0.5"
-              />
+              {cursor && (
+                <>
+                  <line x1={x(day) + "%"} x2={x(day) + "%"} y1="0" y2="100%" stroke="var(--muted)" />
+                  {readings.map(({ lane, value }) => (
+                    <circle
+                      key={lane}
+                      className={lane}
+                      cx={x(day) + "%"}
+                      cy={y(value) + "%"}
+                      r="5"
+                      fill="currentColor"
+                      stroke="var(--panel)"
+                      strokeWidth="2"
+                    />
+                  ))}
+                </>
+              )}
             </svg>
             {ticks.map((i) => (
               <span
@@ -255,28 +285,55 @@ function PriceSeries({
                   "tick" + (i && i !== rows.length - 1 && i !== Math.round((rows.length - 1) / 2) ? " extra-tick" : "")
                 }
                 key={i}
-                style={{ left: x(i) + "%" }}
+                style={{ left: x(days[i]) + "%" }}
               >
                 {short(rows[i].bucket)}
               </span>
             ))}
+            {cursor && (
+              <div
+                className={x(day) > 50 ? "chart-tip before" : "chart-tip"}
+                style={{ "--x": `${x(day)}%`, "--y": `${cursor.top}%` } as CSSProperties}
+              >
+                <b>{dayTitle}{onlyEstimates && readings.length > 0 && <small>estimate</small>}</b>
+                {readings.map(({ lane, value, note }) => (
+                  <span key={lane} className={lane}>
+                    <i />
+                    {names[lane]}
+                    <strong>{formatCurrency(Math.round(value))}</strong>
+                    {!onlyEstimates && <small>{note}</small>}
+                  </span>
+                ))}
+                {!readings.length && <small>No prices</small>}
+              </div>
+            )}
           </div>
           <input
             type="range"
             min="0"
-            max={rows.length - 1}
-            value={index}
-            aria-label="Inspect price period"
+            max={length}
+            value={day - start}
+            aria-label="Prices by day"
             aria-valuetext={[
-              label(row.bucket),
-              ...lanes.map((lane) => names[lane] + " " + valueLabel(row, lane, average)),
+              dayTitle,
+              ...readings.map(({ lane, value, note }) => `${names[lane]} ${formatCurrency(Math.round(value))}, ${note}`),
             ].join(", ")}
-            onChange={(event) => setCursor(Number(event.target.value))}
+            onChange={(event) => setCursor({ day: start + Number(event.target.value), top: 30 })}
+            onKeyDown={(event) => {
+              // Arrow keys step between recorded prices. Page Up and Page Down still move by days.
+              const forward = event.key === "ArrowRight" || event.key === "ArrowUp";
+              if (!forward && event.key !== "ArrowLeft" && event.key !== "ArrowDown") return;
+              event.preventDefault();
+              const next = forward ? recorded.find((d) => d > day) : recorded.findLast((d) => d < day);
+              setCursor({ day: next ?? day, top: 30 });
+            }}
+            onBlur={() => setCursor(null)}
+            onPointerLeave={(event) => event.pointerType === "mouse" && setCursor(null)}
             onPointerMove={(event) => {
               if (event.pointerType !== "mouse") return;
               const box = event.currentTarget.getBoundingClientRect();
-              const ratio = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
-              setCursor(Math.round(ratio * (rows.length - 1)));
+              const share = (value: number) => Math.max(0, Math.min(1, value));
+              moveTo(share((event.clientX - box.left) / box.width), share((event.clientY - box.top) / box.height) * 100);
             }}
           />
         </div>
@@ -309,16 +366,12 @@ function priceLanes(series: Series): Lane[] {
   return lanes;
 }
 
+const priceCount = (size: number) => `${formatNumber(size)} ${size === 1 ? "price" : "prices"}`;
+
 function valueLabel(p: Point, lane: Lane, average: boolean) {
   if (lane === "first-sold" && p.includesSoldRun && p.firstSeenSoldPriceSampleSize === null) return "– Baseline";
   const v = price(p, lane, average);
-  if (v !== null)
-    return (
-      formatCurrency(Math.round(v)) +
-      " · " +
-      formatNumber(count(p, lane)) +
-      (count(p, lane) === 1 ? " price" : " prices")
-    );
+  if (v !== null) return `${formatCurrency(Math.round(v))} · ${priceCount(count(p, lane))}`;
   return (lane === "asking" ? p.includesCurrentRun : p.includesSoldRun) ? "– No prices" : "– No collection";
 }
 

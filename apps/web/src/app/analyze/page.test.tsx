@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from "react-dom/server";
+import { prerender } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listingSearchUrlFilter, type MarketOverTimePoint, type ResearchResponse } from "@nettiauto/schemas";
 import AnalysisPage from "./page";
@@ -42,12 +43,56 @@ beforeEach(() => {
   });
 });
 
+/** The whole page, once the price history has loaded too. */
+async function renderPage(searchParams: Record<string, string>) {
+  const { prelude } = await prerender(await AnalysisPage({ searchParams: Promise.resolve(searchParams) }), { progressiveChunkSize: Infinity });
+  return new Response(prelude).text();
+}
+
+describe("research start", () => {
+  const start = async (searchParams: Record<string, string>) => {
+    const container = document.createElement("div");
+    container.innerHTML = await renderPage(searchParams);
+    return container;
+  };
+
+  it("offers models and makes instead of repeating the market", async () => {
+    const models = [{ make: "Toyota", model: "Corolla", count: 1122, median: 21790, p25: 15000, p75: 25000 }];
+    api.research.mockResolvedValue({ ...research, models });
+    // The untouched filter form sends the second set.
+    for (const params of [{} as Record<string, string>, { availability: "all", interval: "month" }]) {
+      const container = await start(params);
+      const links = [...container.querySelectorAll<HTMLAnchorElement>(".content a")].map((link) => link.getAttribute("href"));
+      expect(links).toEqual([
+        "/analyze?make=Toyota&model=Corolla&availability=all",
+        "/analyze?make=Toyota&interval=month&availability=all",
+        "/analyze?make=Tesla&interval=month&availability=all",
+      ]);
+      expect(container.querySelector(".trend")).toBeNull();
+    }
+    expect(api.series).not.toHaveBeenCalled();
+  });
+
+  it("still researches the whole market when a filter was chosen", async () => {
+    expect((await start({ availability: "sold" })).querySelector("#research-trend")).not.toBeNull();
+    expect((await start({ fuelType: "Diesel" })).querySelector("#research-trend")).not.toBeNull();
+  });
+
+  it("lists models until one is chosen", async () => {
+    const models = [{ make: "Toyota", model: "Corolla", count: 6, median: 20000, p25: 18000, p75: 22000 }];
+    api.research.mockResolvedValue({ ...research, models });
+    const make = await start({ make: "Toyota", fuelType: "Petrol" });
+    expect(make.querySelector(".model-prices a")?.getAttribute("href")).toBe("/analyze?availability=current&make=Toyota&fuelType=Petrol&model=Corolla");
+    expect((await start({ make: "Toyota", model: "Corolla" })).querySelector(".model-prices")).toBeNull();
+  });
+});
+
 describe("research history journey", () => {
-  it("opens the market with both series and preserves a missing week in the table and graph", async () => {
+  it("shows both series and preserves a missing week in the table and graph", async () => {
     api.series.mockResolvedValueOnce({ appliedFilters: { availability: "all", interval: "week" },
       marketOverTime: [point("2026-09-07", 10000), point("2026-09-14", null), point("2026-09-21", 11000)] });
     const container = document.createElement("div");
-    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({}) }));
+    container.innerHTML = await renderPage({ make: "Toyota", availability: "all" });
     expect(container.querySelector<HTMLSelectElement>('[name="availability"]')!.value).toBe("all");
     expect(container.querySelector(".trend-notes")?.textContent).toContain("Lines interpolate across gaps");
     const line = container.querySelector(".trend-plot .asking line")!;
@@ -69,7 +114,7 @@ describe("research history journey", () => {
     api.series.mockResolvedValueOnce({ appliedFilters: { availability: "all", interval: "week" },
       marketOverTime: [archive, { ...archive, bucket: "2026-09-14", firstSeenSoldPriceSampleSize: 3, medianFirstSeenSoldPriceEur: 7200 }] });
     const container = document.createElement("div");
-    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({}) }));
+    container.innerHTML = await renderPage({ make: "Toyota", availability: "all" });
     const rows = container.querySelectorAll(".period-links tbody tr");
     expect(rows[0].lastElementChild?.textContent).toContain("Baseline");
     expect(rows[1].children[2].textContent).toBe("9\u00a0600 € · 24 prices");
@@ -86,9 +131,9 @@ describe("research history journey", () => {
       } });
     }
     const container = document.createElement("div");
-    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({
+    container.innerHTML = await renderPage({
       availability: "all", comparing: "1", compareAvailability: "all", compareMake: "Toyota",
-    }) }));
+    });
     const result = container.querySelector(".comparison-section")!.textContent;
     expect(result).toContain("Asking median");
     expect(result).toContain("5%) higher");
@@ -97,7 +142,7 @@ describe("research history journey", () => {
 
   it("loads identical groups only once while rendering both sides", async () => {
     const params = { make: "Toyota", comparing: "1", compareMake: "Toyota", compareAvailability: "current" };
-    const html = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve(params) }));
+    const html = await renderPage(params);
     expect(html).toContain("Comparison group");
     expect(api.series).toHaveBeenCalledTimes(1);
     expect(api.research).toHaveBeenCalledTimes(1);
@@ -107,7 +152,7 @@ describe("research history journey", () => {
     const params = { make: "Toyota", from: "2026-09-01", to: "2026-09-30", page: "2", comparing: "1",
       compareMake: "Tesla", compareFrom: "2026-10-01", compareTo: "2026-10-02", compareInterval: "day", comparePage: "3" };
     const container = document.createElement("div");
-    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve(params) }));
+    container.innerHTML = await renderPage(params);
     const histories = container.querySelectorAll("#research-trend .chart-panel");
     const factors = container.querySelector("#research-exploration")!;
     expect(factors.querySelector("h2")?.textContent).toContain("primary group");
@@ -139,7 +184,7 @@ describe("research history journey", () => {
     api.series.mockResolvedValueOnce({ appliedFilters: { availability: "current", interval: "week" },
       marketOverTime: [{ ...point("2026-09-07", 10000), askingPriceSampleSize: 2 }, point("2026-09-14", 12000)] });
     const container = document.createElement("div");
-    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({ make: "Toyota", page: "3" }) }));
+    container.innerHTML = await renderPage({ make: "Toyota", page: "3" });
     const browse = container.querySelector<HTMLAnchorElement>(".research-links a")!;
     expect(new URL(browse.href).searchParams.get("make")).toBe("Toyota");
     expect(new URL(browse.href).searchParams.has("page")).toBe(false);
@@ -149,7 +194,7 @@ describe("research history journey", () => {
   it("keeps the working group visible when the other has no price history", async () => {
     api.series.mockImplementationOnce(async () => ({ appliedFilters: { availability: "current", interval: "week" }, marketOverTime: [] }));
     const container = document.createElement("div");
-    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({ make: "Toyota", comparing: "1", compareMake: "Tesla" }) }));
+    container.innerHTML = await renderPage({ make: "Toyota", comparing: "1", compareMake: "Tesla" });
     expect(container.querySelector("#primary-history")?.textContent).toContain("At least two complete current periods");
     expect(container.querySelector("#comparison-history")?.textContent).toContain("29\u00a0000 €");
     expect(container.querySelector("#comparison-history table")?.querySelectorAll("tbody tr")).toHaveLength(2);
@@ -157,7 +202,7 @@ describe("research history journey", () => {
 
   it("does not request a second history when no comparison is selected", async () => {
     const container = document.createElement("div");
-    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({ make: "Toyota" }) }));
+    container.innerHTML = await renderPage({ make: "Toyota" });
     expect(api.series).toHaveBeenCalledTimes(1);
     expect(container.querySelectorAll("#research-trend .chart-panel")).toHaveLength(1);
     const values = [...container.querySelectorAll("#research-trend tbody tr")].map((row) => row.textContent);
@@ -165,11 +210,29 @@ describe("research history journey", () => {
     expect(values[1]).not.toContain("0 €");
   });
 
-  it("offers retry without resetting either group when the comparison history fails", async () => {
+  it("keeps both groups and offers retry when the comparison history fails", async () => {
     api.series.mockResolvedValueOnce({ appliedFilters: { availability: "current", interval: "week" }, marketOverTime: [] });
     api.series.mockRejectedValueOnce(new ApiError("Unavailable", 503));
     const container = document.createElement("div");
-    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({ make: "Toyota", comparing: "1", compareMake: "Tesla" }) }));
+    container.innerHTML = await renderPage({ make: "Toyota", comparing: "1", compareMake: "Tesla" });
+    expect(container.querySelector(".trend")?.textContent).toContain("Price history unavailable");
+    expect(container.querySelector(".trend button")?.textContent).toBe("Try again");
+    expect(container.querySelectorAll(".summaries .sticker")).toHaveLength(2);
+  });
+
+  it("shows the prices while the history is still loading", async () => {
+    api.series.mockReturnValueOnce(new Promise(() => {}));
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(await AnalysisPage({ searchParams: Promise.resolve({ make: "Toyota" }) }));
+    expect(container.querySelector(".trend[role=status]")?.textContent).toContain("Loading price history");
+    expect(container.querySelector(".summaries .sticker")).not.toBeNull();
+  });
+
+  it("offers retry with the filters kept when the prices fail", async () => {
+    api.research.mockRejectedValueOnce(new ApiError("Unavailable", 503));
+    api.series.mockRejectedValueOnce(new ApiError("Unavailable", 503));
+    const container = document.createElement("div");
+    container.innerHTML = await renderPage({ make: "Toyota" });
     expect(container.textContent).toContain("Your filters are kept in the address");
     expect(container.querySelector(".panel button")?.textContent).toBe("Try again");
   });

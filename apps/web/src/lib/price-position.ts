@@ -20,10 +20,25 @@ export function gaugeScale(groups: Array<{ p25: number | null; p75: number | nul
   return { from: low.length ? Math.min(...low) * 0.75 : 0, to: high.length ? Math.max(...high) * 1.25 : 1 };
 }
 
+/**
+ * Tones for many prices around one reference, such as a table over thirty model years.
+ * The scale widens with the prices, so half and a tenth of the reference still look different.
+ */
+export function toneScale(prices: Array<number | null>, reference: number | null) {
+  // Twice the price is as far from the reference as half of it.
+  const distance = (price: number | null) => {
+    const difference = priceDifference(price, reference);
+    return difference !== null && difference > 0 ? difference / (1 + difference) : difference;
+  };
+  const distances = prices.map((price) => Math.abs(distance(price) ?? 0)).sort((a, b) => a - b);
+  const full = Math.max(FULL_TONE, distances[Math.floor(distances.length * 0.9)] ?? 0);
+  return (price: number | null) => priceTone(distance(price), full);
+}
+
 /** Class and strength for the one price color scale: cheaper to dearer than a reference. */
-export function priceTone(difference: number | null) {
+export function priceTone(difference: number | null, full = FULL_TONE) {
   if (difference === null || Math.abs(difference) < 0.02) return {};
-  const strength = Math.round(Math.min(1, Math.abs(difference) / FULL_TONE) * 100);
+  const strength = Math.round(Math.min(1, Math.abs(difference) / full) * 100);
   return {
     className: `tone ${difference < 0 ? "cheaper" : "dearer"}`,
     style: { "--tone-strength": strength } as React.CSSProperties,

@@ -1,4 +1,5 @@
 import { CarTable, SIMILAR_TITLE } from "../car-table";
+import { ModelTable } from "../model-table";
 import { YearMileage } from "./year-mileage";
 import { FeatureTable } from "./feature-table";
 import Link from "next/link";
@@ -110,8 +111,18 @@ export function ResearchExploration({
 }) {
   const heading = comparing ? "h3" : "h2";
   const Heading = heading;
+  const oneModel = Boolean(singleSearchParam(params.model));
+  const plot = (
+    <section className="pane price-mileage">
+      <div className="pane-head"><Heading>Price and mileage</Heading></div>
+      <PriceMileagePlot data={data} params={params} />
+    </section>
+  );
+  // A long year table leaves room for the plot below the features beside it.
+  const manyYears = new Set(data.yearMileage.map((row) => row.year)).size > 14;
+  const plotBesideHistory = oneModel && !manyYears;
   return (
-    <section className="exploration" id="research-exploration" aria-label="Price breakdown">
+    <section className={plotBesideHistory || !oneModel ? "exploration thirds" : "exploration"} id="research-exploration" aria-label="Price breakdown">
       {comparing && (
         <div className="exploration-heading">
           <h2>Breakdown of the primary group</h2>
@@ -128,12 +139,20 @@ export function ResearchExploration({
           hrefFor={(priceMin, priceMax) => researchHref(params, { priceMin, priceMax })}
         />
       </section>
-      <section className="pane price-mileage">
-        <div className="pane-head"><Heading>Price and mileage</Heading></div>
-        <PriceMileagePlot data={data} params={params} />
-      </section>
+      {plotBesideHistory && plot}
+      {!oneModel && (
+        <ModelTable
+          models={data.models}
+          median={data.summary.median}
+          hrefFor={(make, model) => researchHref(params, { make, model })}
+          heading={heading}
+        />
+      )}
       <YearMileage rows={data.yearMileage} params={params} median={data.summary.median} heading={heading} />
-      <FeatureTable data={data} params={params} heading={heading} />
+      <div className="pane-stack">
+        <FeatureTable data={data} params={params} heading={heading} />
+        {!plotBesideHistory && plot}
+      </div>
     </section>
   );
 }

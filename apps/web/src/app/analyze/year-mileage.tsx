@@ -4,14 +4,15 @@ import Link from "next/link";
 import { useState } from "react";
 import type { ResearchResponse } from "@/lib/api";
 import { formatCurrency, formatKm, formatNumber } from "@/lib/format";
-import { priceDifference, priceTone } from "@/lib/price-position";
+import { toneScale } from "@/lib/price-position";
 import { researchHref } from "@/lib/research-navigation";
 import { ToneKey } from "../price-gauge";
 import type { WebSearchParams } from "@/lib/url-filter-navigation";
 
 const BAND_KM = 25_000;
 const LAST_BAND_KM = 325_000;
-const YEARS_SHOWN = 20;
+/** Older cars are few, so they start hidden. */
+const OLDEST_YEAR = 1995;
 
 /** Median price for every model year and mileage band, colored against the median of the whole selection. */
 export function YearMileage({
@@ -34,8 +35,11 @@ export function YearMileage({
   const to = Math.max(...shown.map((row) => row.mileageFrom));
   const bands = Array.from({ length: (to - from) / BAND_KM + 1 }, (_, i) => from + i * BAND_KM);
   const cells = new Map(shown.map((row) => [`${row.year}/${row.mileageFrom}`, row]));
-  const hiddenYears = allYears ? 0 : Math.max(0, years.length - YEARS_SHOWN);
+  // A model with nothing newer shows all its years.
+  const recentYears = years.filter((year) => year >= OLDEST_YEAR).length || years.length;
+  const olderYears = years.length - recentYears;
 
+  const toneOf = toneScale(shown.filter((row) => row.count >= 5).map((row) => row.median), median);
   // A short table has room for the number of prices as well.
   const roomy = years.length <= 6;
   return (
@@ -55,13 +59,13 @@ export function YearMileage({
               <th scope="col">Year</th>
               {bands.map((band) => (
                 <th key={band} scope="col" aria-label={`${formatNumber(band)} to ${formatKm(band + BAND_KM)}`}>
-                  {band / 1000}–{(band + BAND_KM) / 1000}k
+                  {band / 1000}–{(band + BAND_KM) / 1000}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {years.slice(0, years.length - hiddenYears).map((year) => (
+            {years.slice(0, allYears ? undefined : recentYears).map((year) => (
               <tr key={year}>
                 <th scope="row">{year}</th>
                 {bands.map((band) => {
@@ -69,7 +73,7 @@ export function YearMileage({
                   if (!cell) return <td key={band} />;
                   const mileageMin = Math.max(band, Number(params.mileageMin || 0));
                   const mileageMax = Math.min(band + BAND_KM - 1, Number(params.mileageMax || Infinity));
-                  const tone = priceTone(priceDifference(cell.median, median));
+                  const tone = toneOf(cell.median);
                   return (
                     <td key={band}>
                       <Link
@@ -97,10 +101,10 @@ export function YearMileage({
         </table>
       </div>
       <div className="pane-foot">
-        <span>Faded: under 5 prices{shown.length < rows.length && `. Up to ${formatKm(LAST_BAND_KM + BAND_KM)}`}</span>
-        {years.length > YEARS_SHOWN && (
+        <span>Mileage in 1000 km{shown.length < rows.length && `, up to ${(LAST_BAND_KM + BAND_KM) / 1000}`}. Faded: under 5 prices</span>
+        {olderYears > 0 && (
           <button type="button" className="text-button" aria-expanded={allYears} onClick={() => setAllYears(!allYears)}>
-            {allYears ? "Show newest years only" : `Show ${hiddenYears} older years`}
+            {allYears ? `Hide years before ${OLDEST_YEAR}` : `Show ${olderYears} ${olderYears === 1 ? "year" : "years"} before ${OLDEST_YEAR}`}
           </button>
         )}
       </div>

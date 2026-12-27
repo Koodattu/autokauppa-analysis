@@ -7,11 +7,11 @@ import type { ResearchResponse } from "@nettiauto/schemas";
 import { PriceMileagePlot } from "./research-scatter";
 
 describe("research point labels", () => {
-  it("renders complete text titles on the server for priced points with and without a model year", () => {
+  it("labels every point on the server for priced points with and without a model year", () => {
     const html = renderToStaticMarkup(<PriceMileagePlot data={researchData()} />);
-    expect([...html.matchAll(/<title>(.*?)<\/title>/g)].map((match) => match[1])).toEqual([
-      "10\u00a0000 € · 50\u00a0000 km · 2020",
-      "20\u00a0000 € · 100\u00a0000 km · Year unknown",
+    expect([...html.matchAll(/aria-label="(\d[^"]*)"/g)].map((match) => match[1])).toEqual([
+      "10\u00a0000 €, 50\u00a0000 km, model year 2020",
+      "20\u00a0000 €, 100\u00a0000 km, model year unknown",
     ]);
   });
 

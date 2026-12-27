@@ -9,16 +9,18 @@ import {
   ApiError,
 } from "@/lib/server-api";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
+import { gaugeScale } from "@/lib/price-position";
 import { SiteHeader } from "./site-header";
 import { HomeSearch } from "./home-search";
 import { FeatureTable } from "./analyze/feature-table";
 import { ResearchHistory } from "./analyze/research-history";
+import { PriceMileagePlot } from "./analyze/research-scatter";
 import { YearMileage } from "./analyze/year-mileage";
 import type { PageSearchParams } from "./market-filter-form";
 import { GaugeMark, PriceGauge } from "./price-gauge";
-import { gaugeScale, priceDifference } from "@/lib/price-position";
+import { ModelTable } from "./model-table";
 import { PriceBands } from "./price-bands";
-import { PriceDelta } from "./price-delta";
+import { PriceCuts } from "./price-cuts";
 import { RetryButton } from "./retry-button";
 
 export default async function Home({ searchParams }: { searchParams: Promise<PageSearchParams> }) {
@@ -50,16 +52,24 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
     );
   }
   const [overview, research, filters] = data;
-  const modelScale = gaugeScale(research.models);
   const scope = { availability: "current" };
   return (
     <main className="shell public-shell">
       <SiteHeader active="overview" />
-      <div className="workbench">
+      <div className="workbench market">
         <aside className="rail" aria-label="Search">
-          <section className="pane">
-            <div className="pane-head"><h2>Find prices</h2></div>
+          <section className="pane car-search">
+            <div className="pane-head"><h2>Research a car</h2></div>
             <HomeSearch filters={filters} />
+          </section>
+          <section className="pane price-spread">
+            <div className="pane-head"><h2>Browse by budget</h2></div>
+            <PriceBands
+              bands={research.priceBands}
+              median={research.summary.median}
+              hrefFor={(priceMin, priceMax) =>
+                `/listings?availability=current&priceMin=${priceMin}${priceMax === undefined ? "" : `&priceMax=${priceMax}`}`}
+            />
           </section>
         </aside>
         <div className="content">
@@ -70,7 +80,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
           <dl className="kpis" aria-label="Market overview">
             <div className="sticker">
               <dt>Median asking</dt>
-              <dd><Link href="/analyze?availability=current">{formatCurrency(overview.median)}</Link></dd>
+              <dd>{formatCurrency(overview.median)}</dd>
             </div>
             <div className="kpi-spread">
               <dt><GaugeMark of="range" />Middle 50%</dt>
@@ -102,65 +112,24 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
                 </div>
               }
             >
-              <MarketHistory />
+              <MarketHistory collectedTo={overview.historyTo} />
             </Suspense>
-            <section className="pane price-spread">
-              <div className="pane-head"><h2>Browse by budget</h2></div>
-              <PriceBands
-                bands={research.priceBands}
-                median={research.summary.median}
-                hrefFor={(priceMin, priceMax) =>
-                  `/listings?availability=current&priceMin=${priceMin}${priceMax === undefined ? "" : `&priceMax=${priceMax}`}`}
-              />
-            </section>
-            <section className="pane market-models">
-              <div className="pane-head"><h2>Most listed models</h2><span className="pane-meta">Asking prices</span></div>
-              {research.models.length ? (
-                <div className="table-scroll" role="region" aria-label="Most listed models" tabIndex={0}>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">Model</th>
-                        <th scope="col" className="number">Listings</th>
-                        <th scope="col" className="number"><GaugeMark of="median" />Median</th>
-                        <th scope="col" className="number">vs all</th>
-                        <th scope="col" className="spread"><GaugeMark of="range" />Middle 50%</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {research.models.map((model) => (
-                        <tr key={`${model.make}-${model.model}`} className={model.count < 5 ? "sparse" : undefined}>
-                          <td>
-                            <Link
-                              prefetch={false}
-                              href={`/analyze?${new URLSearchParams({ make: model.make, model: model.model, availability: "all" })}`}
-                            >
-                              {model.make} {model.model}
-                            </Link>
-                          </td>
-                          <td className="number">{formatNumber(model.count)}</td>
-                          <td className="number"><strong>{formatCurrency(model.median)}</strong></td>
-                          <td className="number"><PriceDelta value={priceDifference(model.median, research.summary.median)} /></td>
-                          <td className="spread">
-                            <PriceGauge
-                              p25={model.p25}
-                              median={model.median}
-                              p75={model.p75}
-                              {...modelScale}
-                              label={`${formatCurrency(model.p25)} to ${formatCurrency(model.p75)}`}
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p>No models with recorded prices.</p>
-              )}
-            </section>
+            <ModelTable
+              models={research.models}
+              median={research.summary.median}
+              hrefFor={(make, model) => `/analyze?${new URLSearchParams({ make, model, availability: "all" })}`}
+            />
             <YearMileage rows={research.yearMileage} params={scope} median={research.summary.median} />
-            <FeatureTable data={research} params={scope} />
+            <div className="pane-stack">
+              <FeatureTable data={research} params={scope} />
+              <section className="pane price-mileage">
+                <div className="pane-head"><h2>Price and mileage</h2></div>
+                <PriceMileagePlot data={research} />
+              </section>
+            </div>
+            <Suspense fallback={<div className="pane cuts-loading" role="status">Loading price cuts…</div>}>
+              <PriceCuts />
+            </Suspense>
           </div>
         </div>
       </div>
@@ -168,7 +137,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
   );
 }
 
-async function MarketHistory() {
+async function MarketHistory({ collectedTo }: { collectedTo: string | null }) {
   let series;
   try {
     series = await getAnalyticsTimeSeries("?interval=month", { next: { revalidate: 300 } });
@@ -182,6 +151,7 @@ async function MarketHistory() {
     );
   }
   return (
-    <ResearchHistory primary={series} comparison={null} params={{ availability: "all", interval: "month" }} overview />
+    <ResearchHistory primary={series} comparison={null} params={{ availability: "all", interval: "month" }}
+      collectedTo={collectedTo} overview />
   );
 }

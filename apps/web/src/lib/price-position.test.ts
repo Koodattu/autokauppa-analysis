@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gaugeScale, priceDifference, priceTone, similarPriceLookup } from "./price-position";
+import { gaugeScale, priceDifference, priceTone, similarPriceLookup, toneScale } from "./price-position";
 
 const row = (year: number, mileageFrom: number, count: number, median: number | null) => ({ year, mileageFrom, count, median, p25: null, p75: null });
 
@@ -15,6 +15,16 @@ describe("price position", () => {
     expect(priceTone(0.019)).toEqual({});
     expect(priceTone(-0.2)).toEqual({ className: "tone cheaper", style: { "--tone-strength": 50 } });
     expect(priceTone(2)).toEqual({ className: "tone dearer", style: { "--tone-strength": 100 } });
+  });
+
+  it("widens the color scale with the prices and treats twice and half the reference alike", () => {
+    const wide = toneScale([20_000, 10_000, 40_000, 2_000], 20_000);
+    expect(wide(10_000).style).toEqual(wide(40_000).style);
+    expect(wide(10_000).style).toEqual({ "--tone-strength": 56 });
+    expect(wide(2_000)).toEqual({ className: "tone cheaper", style: { "--tone-strength": 100 } });
+    // Prices close together keep the normal scale.
+    expect(toneScale([19_000, 21_000], 20_000)(16_000)).toEqual(priceTone(-0.2));
+    expect(wide(null)).toEqual({});
   });
 
   it("puts every group inside one gauge scale", () => {

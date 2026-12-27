@@ -26,7 +26,7 @@ export default function MethodologyPage() {
         </section>
         <section className="pane">
           <div className="pane-head"><h2>Why are there gaps?</h2></div>
-          <p>Asking prices use the last complete collection for each search in the period. Current and sold listings can be collected on different days. Straight lines connect recorded prices. Gaps have no sample or price in the table.</p>
+          <p>Asking prices use the last complete collection for each search in the period. Current and sold listings can be collected on different days. Straight lines connect recorded prices, and the days between them are estimates. Gaps have no sample or price in the table.</p>
           <p>The percentage change compares the first and last available prices in the chart when each has at least five observations. A different mix of cars can move the average or median.</p>
         </section>
         <section className="pane">

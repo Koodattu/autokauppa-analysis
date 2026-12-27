@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { getFilterMetadata, getPriceResearch, getAnalyticsTimeSeries, ApiError } from "@/lib/server-api";
 import { listingSearchUrlFilter, type ListingSearchQuery } from "@nettiauto/schemas";
@@ -11,20 +12,24 @@ import {
 import { formatPageFilters } from "@/lib/url-filter-navigation";
 import { SiteHeader } from "../site-header";
 import { MarketFilterForm, type PageSearchParams } from "../market-filter-form";
+import { MakeLogo } from "../make-logo";
 import { SaveSearch } from "../saved-workspace";
+import { CarChooser } from "./car-chooser";
 import { ResearchHistory } from "./research-history";
 import { ResearchSummary, ResearchExploration, ResearchEvidence } from "./research-results";
-import type { ResearchResponse } from "@/lib/api";
+import type { AnalyticsTimeSeriesResponse, ResearchResponse } from "@/lib/api";
 import { gaugeScale } from "@/lib/price-position";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import { RetryButton } from "../retry-button";
 
+/** The filter form always sends these two, also when nothing was chosen. */
+const isUnfiltered = (input: PageSearchParams) =>
+  Object.entries(input).every(([key, value]) => !value || key === "interval" || (key === "availability" && value === "all"));
+
 export default async function AnalysisPage({ searchParams }: { searchParams: Promise<PageSearchParams> }) {
   const input = await searchParams;
   // Old shared URLs without an availability parameter referred to current listings.
-  const params: PageSearchParams = Object.keys(input).length
-    ? { availability: "current", ...input }
-    : { availability: "all", interval: "month" };
+  const params: PageSearchParams = { availability: "current", ...input };
   const primary = researchQuery(params);
   const comparison =
     params.comparing === "1" || typeof params.compareMake === "string" ? researchQuery(params, true) : null;
@@ -44,23 +49,30 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
     );
   const query = listingSearchUrlFilter.format(primary.query).toString();
   let data;
+  let history;
   try {
+    if (isUnfiltered(input)) return await CarChooser();
     const otherQuery = comparison?.ok ? listingSearchUrlFilter.format(comparison.query).toString() : null;
     const metadata = (make?: string) => getFilterMetadata(`?${new URLSearchParams(make ? { make } : {})}`);
     const filters = metadata(primary.query.make);
     const research = getPriceResearch(`?${query}`);
     const series = getAnalyticsTimeSeries(`?${query}`);
+    // Every price of a large make takes much longer than the rest, so the page does not wait for its history.
+    history = Promise.all([
+      series,
+      otherQuery === null ? null : otherQuery === query ? series : getAnalyticsTimeSeries(`?${otherQuery}`),
+    ]);
+    // GroupHistory reports a failure; it never renders when the requests below fail first.
+    history.catch(() => {});
     data = await Promise.all([
       filters,
       research,
-      series,
       otherQuery === null ? null : otherQuery === query ? research : getPriceResearch(`?${otherQuery}`),
       comparison?.ok
         ? comparison.query.make === primary.query.make
           ? filters
           : metadata(comparison.query.make)
         : null,
-      otherQuery === null ? null : otherQuery === query ? series : getAnalyticsTimeSeries(`?${otherQuery}`),
     ]);
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
@@ -75,7 +87,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
       </main>
     );
   }
-  const [filters, research, series, compared, compareFilters, comparedSeries] = data;
+  const [filters, research, compared, compareFilters] = data;
   const title = groupTitle(primary.query);
   const scale = gaugeScale([research.summary, ...(compared ? [compared.summary] : [])]);
   const clearComparison = Object.fromEntries(Object.entries(params).filter(([key]) => !key.startsWith("compar")));
@@ -123,7 +135,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
         </aside>
         <div className="content">
           <div className="page-heading">
-            <h1>{title}</h1>
+            <h1>{primary.query.make && <MakeLogo make={primary.query.make} />}{title}</h1>
             <p>
               {formatNumber(research.coverage.sampleSize)} {research.coverage.sampleSize === 1 ? "listing" : "listings"}
               {research.mode === "historical" && research.observedTo &&
@@ -183,7 +195,16 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
             </p>
           )}
           <div className="panes">
-            <ResearchHistory primary={series} comparison={comparedSeries} params={params} />
+            <Suspense
+              key={researchHref(params, { sort: undefined, comparePage: undefined, compareSort: undefined })}
+              fallback={
+                <div className={compared ? "pane trend paired price-loading" : "pane trend price-loading"} role="status">
+                  Loading price history…
+                </div>
+              }
+            >
+              <GroupHistory history={history} params={params} collectedTo={research.historyTo} />
+            </Suspense>
             {research.summary.count > 0 && <ResearchExploration data={research} params={params} comparing={Boolean(compared)} />}
           </div>
           {(compared || research.coverage.sampleSize > 0) && <ResearchEvidence data={research} params={params} />}
@@ -192,6 +213,26 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
       </div>
     </main>
   );
+}
+
+async function GroupHistory({ history, params, collectedTo }: {
+  history: Promise<[AnalyticsTimeSeriesResponse, AnalyticsTimeSeriesResponse | null]>;
+  params: PageSearchParams;
+  collectedTo: string | null;
+}) {
+  let series;
+  try {
+    series = await history;
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return (
+      <section className="pane trend">
+        <div className="pane-head"><h2>Price history unavailable</h2></div>
+        <RetryButton />
+      </section>
+    );
+  }
+  return <ResearchHistory primary={series[0]} comparison={series[1]} params={params} collectedTo={collectedTo} />;
 }
 
 function groupTitle({ make, model, modelYear, modelYearFrom, modelYearTo }: ListingSearchQuery) {

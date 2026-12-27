@@ -135,7 +135,9 @@ People come to find out what a car is worth. Every page answers with prices firs
 
 Density is a feature. More data on screen beats more space around it, as long as each pane answers one question and the eye can find its heading. Text that only explains the interface or hedges a result does not go on the page; definitions and limits live in the Data guide.
 
-Desktop and mobile are equally real. Pages fill the window up to 2560px with 20px margins. From 1101px the filter column is 272px wide and shows every filter. Panes sit on a 12-column grid that follows the width of the results area (760px, 1040px and 1400px), not the window. Below 1101px the filters move above the results and the less common ones sit behind More filters. Motion is brief state feedback, normally 150ms, with reduced-motion preferences honored globally.
+**Market is every car, Research is one car.** Market answers how the market is doing and leads onward by car, budget, year, feature or price cut. Research without a car offers models and makes to choose from; with a make it lists that make's models; with a model it shows price against mileage. Neither page repeats the other's job.
+
+Desktop and mobile are equally real. The reference screen is 1920 × 1080: the page is at most 1920px wide with 20px margins, and the key figures, the price chart and the top models fit its first screen. From 1101px the filter column is 272px wide and shows every filter, except on Market, where it holds the short search and the budgets. Panes sit on a 12-column grid that follows the width of the results area (760px, 1040px and 1400px), not the window. Below 1101px the filters move above the results and the less common ones sit behind More filters. Motion is brief state feedback, normally 150ms, with reduced-motion preferences honored globally.
 
 **Key Characteristics:**
 
@@ -158,7 +160,7 @@ Surfaces are cool blue-white or navy. Strong color belongs to the header, the pr
 
 ### Price scale
 
-- **Cheaper** (#14a08d, dark #1fb09c) and **Dearer** (#c2183f, dark #d94a5f): Position against a median that is named beside it. Color strengthens up to 40% away; within 2% there is no color.
+- **Cheaper** (#14a08d, dark #1fb09c) and **Dearer** (#c2183f, dark #d94a5f): Position against a median that is named beside it. Color strengthens up to 40% away; within 2% there is no color. The year and mileage table widens that scale to its own prices, with twice the median as strong as half of it.
 
 ### Chart series
 
@@ -277,12 +279,14 @@ The signature detail. `price-gauge.tsx` is the only way a price spread is drawn:
 
 One line set in `ui-icon.tsx`, 18px with a 1.5 stroke, in the color of the text beside it. Never type an arrow or chevron as a character.
 
+Fuel, transmission and body style rows start with a 24px symbol from the same set, so a row is found by shape. Makes use their logo in one ink (`make-logo.tsx`, files in `public/makes` from Simple Icons, CC0), or their initial when there is none. Always write the name beside a symbol or logo. Leave the logo out where every row has the same make.
+
 ### Data Visualizations
 
 - **Series:** Asking, Sold archive and First seen sold keep their own color and marker everywhere. Price bands and scatter dots use the price scale. Sold prices are advertised prices, never described as confirmed transaction prices; the series names link to the Data guide.
 - **Context:** Every chart carries a plain title, units, and price counts in its legend or table. Provide exact values in a table.
-- **Interaction:** The history legend shows the values of the period under the cursor.
-- **Loading / Empty:** Use skeletons for loading and explanatory empty states that help users adjust scope or understand missing evidence.
+- **Interaction:** Values appear in a tooltip at the cursor, never elsewhere on the page. The history chart answers for every day: a recorded price with its price count, or a value on the drawn line marked as an estimate. Arrow keys step between recorded prices. The legend keeps the latest values.
+- **Loading / Empty:** The price history of many cars is the slowest request, so it loads and fails in its own pane while the rest of the page is ready. Use skeletons for loading and explanatory empty states that help users adjust scope or understand missing evidence.
 - **Comparison tables:** Keep two cars readable side by side on phones. Wider comparisons scroll inside a named, keyboard-focusable region with sticky detail labels. Reference and differences-only choices travel in the URL and through detail navigation. One-car and identical-field states explain what is shown.
 - **Compared histories:** Show both groups with a shared euro scale, each group's own dates, interval and scope, and exact-value tables. Place charts beside each other when the results area allows it. Period drill-down edits only its group. Solid segments interpolate between observations. Use orange squares for the sold archive and magenta diamonds for first detections after the baseline. Only observed values get markers. Hollow markers indicate fewer than five prices. Independent dates remain visible.
 - **Equipment:** Disclose an aligned table of recorded source labels, with Recorded/Not recorded cells. Differences-only hides shared equipment rows. Unrecorded never means absent; do not imply label synonyms have been normalized.
