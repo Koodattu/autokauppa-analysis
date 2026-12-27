@@ -976,6 +976,11 @@ async function getMarketOverTime(sql: Sql, filters: ListingFiltersQuery): Promis
     `, candidateFilter.params);
     restrictListings = candidate!.candidateCount <= 10000;
   }
+  // PostgreSQL underestimates bucketed sightings about 700-fold, so the broad
+  // query must not depend on that estimate. Sightings are deduplicated by the
+  // same sort the snapshot join needs, listings join the well-estimated snapshot
+  // side instead of being looked up per sighting, and buckets are aggregated
+  // before empty periods are attached so the rows are sorted only once.
   const rows = await sql.unsafe<
     {
       bucket: string;
@@ -1026,13 +1031,13 @@ async function getMarketOverTime(sql: Sql, filters: ListingFiltersQuery): Promis
         left join observed_run_buckets observed using (bucket_start)
       ),
       sighting_buckets as not materialized (
-        select
+        select distinct on (sighting.listing_id, run.bucket_start, run.crawl_kind)
           run.bucket_start,
           run.crawl_kind,
           sighting.listing_id,
-          max(sighting.seen_at) as seen_at
+          sighting.seen_at
         ${selectedSightingsSql(restrictListings ? "indexed" : "all")}
-        group by run.bucket_start, run.crawl_kind, sighting.listing_id
+        order by sighting.listing_id, run.bucket_start, run.crawl_kind, sighting.seen_at desc
       ),
       snapshot_periods as not materialized (
         select
@@ -1052,8 +1057,10 @@ async function getMarketOverTime(sql: Sql, filters: ListingFiltersQuery): Promis
           snapshot.seller_type_source_label,
           snapshot.fuel_type_source_label,
           snapshot.transmission_source_label,
-          snapshot.body_type_source_label
+          snapshot.body_type_source_label,
+          listing.first_seen_at
         from listing_snapshots snapshot
+        join listings listing on listing.id = snapshot.listing_id
       ),
       bucketed_snapshots as (
         select
@@ -1061,13 +1068,13 @@ async function getMarketOverTime(sql: Sql, filters: ListingFiltersQuery): Promis
           b.crawl_kind,
           b.seen_at,
           b.listing_id,
-          l.first_seen_at,
+          ${restrictListings ? "l" : "s"}.first_seen_at,
           s.availability,
           s.asking_price_eur,
           s.observed_sold_price_eur
         from sighting_buckets b
-        join listings l on l.id = b.listing_id
-        ${restrictListings ? `join lateral (
+        ${restrictListings ? `join listings l on l.id = b.listing_id
+        join lateral (
           select snapshot.*
           from listing_snapshots snapshot
           where snapshot.listing_id = b.listing_id
@@ -1082,38 +1089,49 @@ async function getMarketOverTime(sql: Sql, filters: ListingFiltersQuery): Promis
             or s.next_observed_at > b.seen_at
           )`}
         ${whereSql}
+      ),
+      bucket_stats as (
+        select
+          snapshot.bucket_start,
+          count(distinct snapshot.listing_id)::int as listing_count,
+          count(*) filter (
+            where snapshot.crawl_kind = 'current' and snapshot.availability = 'active'
+          )::int as active_count,
+          count(*) filter (
+            where snapshot.crawl_kind = 'sold' and snapshot.availability = 'sold'
+          )::int as sold_count,
+          count(distinct snapshot.listing_id) filter (
+            where snapshot.first_seen_at >= snapshot.bucket_start
+              and snapshot.first_seen_at < snapshot.bucket_start + interval '${bucketStep}'
+          )::int as new_listing_count,
+          (avg(snapshot.asking_price_eur) filter (where snapshot.asking_price_eur > 0))::float8 as average_asking_price,
+          (avg(snapshot.observed_sold_price_eur) filter (where snapshot.observed_sold_price_eur > 0))::float8 as average_sold_price,
+          (percentile_cont(0.5) within group (order by snapshot.asking_price_eur)
+            filter (where snapshot.asking_price_eur > 0))::int as median_asking_price,
+          (percentile_cont(0.5) within group (order by snapshot.observed_sold_price_eur)
+            filter (where snapshot.observed_sold_price_eur > 0))::int as median_sold_price,
+          count(*) filter (where snapshot.asking_price_eur > 0)::int as asking_price_count,
+          count(*) filter (where snapshot.observed_sold_price_eur > 0)::int as sold_price_count
+        from bucketed_snapshots snapshot
+        group by snapshot.bucket_start
       )
       select
         run_bucket.bucket_start::date::text as "bucket",
-        count(distinct snapshot.listing_id)::int as "listingCount",
-        case when run_bucket.includes_current_run then
-          count(distinct snapshot.listing_id) filter (
-            where snapshot.crawl_kind = 'current' and snapshot.availability = 'active'
-          )::int
-        end as "activeCount",
-        case when run_bucket.includes_sold_run then
-          count(distinct snapshot.listing_id) filter (
-            where snapshot.crawl_kind = 'sold' and snapshot.availability = 'sold'
-          )::int
-        end as "soldCount",
-        count(distinct snapshot.listing_id) filter (
-          where snapshot.first_seen_at >= run_bucket.bucket_start
-            and snapshot.first_seen_at < run_bucket.bucket_start + interval '${bucketStep}'
-        )::int as "newListingCount",
+        coalesce(stats.listing_count, 0) as "listingCount",
+        case when run_bucket.includes_current_run then coalesce(stats.active_count, 0) end as "activeCount",
+        case when run_bucket.includes_sold_run then coalesce(stats.sold_count, 0) end as "soldCount",
+        coalesce(stats.new_listing_count, 0) as "newListingCount",
         run_bucket.includes_current_run as "includesCurrentRun",
         run_bucket.includes_sold_run as "includesSoldRun",
-        (avg(snapshot.asking_price_eur) filter (where snapshot.asking_price_eur > 0))::float8 as "averageAskingPriceEur",
-        (avg(snapshot.observed_sold_price_eur) filter (where snapshot.observed_sold_price_eur > 0))::float8 as "averageObservedSoldPriceEur",
-        (percentile_cont(0.5) within group (order by snapshot.asking_price_eur)
-          filter (where snapshot.asking_price_eur > 0))::int as "medianAskingPriceEur",
-        (percentile_cont(0.5) within group (order by snapshot.observed_sold_price_eur)
-          filter (where snapshot.observed_sold_price_eur > 0))::int as "medianObservedSoldPriceEur",
-        count(distinct snapshot.listing_id)::int as "sampleSize",
-        count(*) filter (where snapshot.asking_price_eur > 0)::int as "askingPriceSampleSize",
-        count(*) filter (where snapshot.observed_sold_price_eur > 0)::int as "observedSoldPriceSampleSize"
+        stats.average_asking_price as "averageAskingPriceEur",
+        stats.average_sold_price as "averageObservedSoldPriceEur",
+        stats.median_asking_price as "medianAskingPriceEur",
+        stats.median_sold_price as "medianObservedSoldPriceEur",
+        coalesce(stats.listing_count, 0) as "sampleSize",
+        coalesce(stats.asking_price_count, 0) as "askingPriceSampleSize",
+        coalesce(stats.sold_price_count, 0) as "observedSoldPriceSampleSize"
       from run_buckets run_bucket
-      left join bucketed_snapshots snapshot on snapshot.bucket_start = run_bucket.bucket_start
-      group by run_bucket.bucket_start, run_bucket.includes_current_run, run_bucket.includes_sold_run
+      left join bucket_stats stats on stats.bucket_start = run_bucket.bucket_start
       order by run_bucket.bucket_start
     `,
     params,

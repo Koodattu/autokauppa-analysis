@@ -66,3 +66,23 @@ production queries to test cancellation; the disposable local fixture covers it.
 References: [PostgreSQL statement timeout](https://www.postgresql.org/docs/18/runtime-config-client.html#GUC-STATEMENT-TIMEOUT),
 [Postgres.js connection parameters](https://github.com/porsager/postgres#connection-details),
 [Bun HTTP server](https://bun.sh/docs/runtime/http/server).
+
+## Broad scopes, December 27, 2026
+
+The main statement of the unfiltered monthly series took 18.5 to 26 seconds in
+production when it ran alone, and exceeded the 30-second limit when the homepage refreshed its four
+responses together. PostgreSQL expected 3,000 bucketed sightings and got 2.24
+million, so it looked up `listings` 2.24 million times and sorted the same rows
+repeatedly. Broad scopes now join `listings` to the snapshots, deduplicate
+sightings with the sort that the snapshot join needs, and aggregate each period
+before attaching empty ones. Scopes on the indexed path share the last two changes.
+
+In one read-only production transaction the old and new statements returned
+identical rows. Two runs of each took 18.5 and 19.1 seconds before and 13.8 and
+10.7 after for months, and 27.7 and 26.8 before and 15.8 and 13.2 after for weeks.
+Raising `work_mem` did not help the old statement in a production-sized local
+copy. No index, migration, timeout or PostgreSQL setting changed.
+
+The cost still grows with every crawl: the default window covers 365 days, and
+production holds under six months of history. Precomputed periods remain deferred
+in [ADR 0028](adr/0028-defer-precomputed-aggregate-views.md).

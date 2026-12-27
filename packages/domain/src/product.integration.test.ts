@@ -203,6 +203,42 @@ describeDatabase("PostgreSQL product integration", () => {
     });
   });
 
+  it.each([{ make: "Toyota", model: "Corolla" }, {}])("counts a car once per period across repeat sightings and both crawl kinds (%j)", async (vehicle) => {
+    const current = await insertSourceQuery("current", "period-current");
+    const sold = await insertSourceQuery("sold", "period-sold");
+    const augustCurrent = await insertRun(current, "current", "2026-08-20T10:00:00Z");
+    const augustSold = await insertRun(sold, "sold", "2026-08-25T10:00:00Z");
+    const octoberCurrent = await insertRun(current, "current", "2026-10-10T10:00:00Z");
+    // Seen twice in one crawl at different prices, then sold within the same month.
+    await insertObservation(augustCurrent, current, "current", "moved", "active", "2026-08-20T09:00:00Z", 12000);
+    await insertObservation(augustCurrent, current, "current", "moved", "active", "2026-08-20T09:30:00Z", 11000);
+    await insertObservation(augustSold, sold, "sold", "moved", "sold", "2026-08-25T09:00:00Z", 9000);
+    await insertObservation(augustCurrent, current, "current", "stayed", "active", "2026-08-20T09:00:00Z", 20000);
+    await insertObservation(octoberCurrent, current, "current", "stayed", "active", "2026-10-10T09:00:00Z", 15000);
+    await insertObservation(octoberCurrent, current, "current", "unpriced", "active", "2026-10-10T09:00:00Z", 0);
+
+    const { marketOverTime } = await getAnalyticsTimeSeries(sql, listingFiltersQuerySchema.parse({
+      availability: "all", interval: "month", from: "2026-08-01", to: "2026-10-31", ...vehicle,
+    }));
+    expect(marketOverTime).toMatchObject([
+      {
+        bucket: "2026-08-01", listingCount: 2, sampleSize: 2, activeCount: 2, soldCount: 1, newListingCount: 2,
+        askingPriceSampleSize: 2, averageAskingPriceEur: 15500, medianAskingPriceEur: 15500,
+        observedSoldPriceSampleSize: 1, averageObservedSoldPriceEur: 9000, medianObservedSoldPriceEur: 9000,
+      },
+      {
+        bucket: "2026-09-01", listingCount: 0, sampleSize: 0, activeCount: null, soldCount: null, newListingCount: 0,
+        askingPriceSampleSize: 0, averageAskingPriceEur: null, medianAskingPriceEur: null,
+        observedSoldPriceSampleSize: 0, averageObservedSoldPriceEur: null, medianObservedSoldPriceEur: null,
+      },
+      {
+        bucket: "2026-10-01", listingCount: 2, sampleSize: 2, activeCount: 2, soldCount: null, newListingCount: 1,
+        askingPriceSampleSize: 1, averageAskingPriceEur: 15000, medianAskingPriceEur: 15000,
+        observedSoldPriceSampleSize: 0, averageObservedSoldPriceEur: null, medianObservedSoldPriceEur: null,
+      },
+    ]);
+  });
+
   it("research uses historical attributes, excludes incomplete runs and never invents missing periods", async () => {
     const queryId = await insertSourceQuery("current", "research");
     const earlyRun = await insertRun(queryId, "current", "2023-06-15T10:00:00Z");
