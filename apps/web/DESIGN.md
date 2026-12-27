@@ -1,81 +1,82 @@
 ---
 version: "alpha"
 name: "Nettiauto Analytics"
-description: "A calm market-analysis workspace that turns observed vehicle listings into clear, trustworthy comparisons."
+description: "A market-analysis workspace that fills the window with vehicle prices and colors what is cheap and what is dear."
 colors:
-  primary: "#1d4fb8"
-  primary-hover: "#163f96"
-  primary-strong: "#17479e"
-  primary-soft: "#e3eafa"
-  background: "#f4f4f5"
+  brand: "#173a94"
+  primary: "#1f52d6"
+  primary-hover: "#1a45b6"
+  primary-strong: "#1a45b6"
+  primary-soft: "#dfe8ff"
+  sticker: "#ffd60a"
+  on-sticker: "#1a1600"
+  cheaper: "#14a08d"
+  dearer: "#c2183f"
+  background: "#eaeff8"
   surface: "#ffffff"
-  ink: "#18181a"
-  muted: "#56565b"
-  soft: "#e9e9eb"
-  line: "rgb(24 24 26 / 12%)"
-  control-border: "#85858b"
+  ink: "#111a30"
+  muted: "#4c5872"
+  soft: "#e0e8f6"
+  line: "rgb(30 50 110 / 14%)"
+  control-border: "#7382a1"
   warning: "#8a4b0c"
   warning-soft: "#f8ecdb"
   danger: "#b3261e"
   danger-soft: "#fae8e6"
-  chart-asking: "#1d4fb8"
-  chart-sold: "#ad5216"
-  chart-first-sold: "#26766a"
-  gauge-range: "#84848b"
-  gauge-track: "#dcdcdf"
-  chart-history-neutral: "#56565b"
-  chart-grid: "rgb(24 24 26 / 12%)"
-  chart-axis: "#56565b"
+  chart-asking: "#1f5ae0"
+  chart-sold: "#b8500a"
+  chart-first-sold: "#c4349b"
+  gauge-range: "#6b7ba3"
+  gauge-track: "#d7dff0"
 typography:
   lead-figure:
     fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "40px"
-    fontWeight: 500
+    fontSize: "36px"
+    fontWeight: 700
     lineHeight: 1.1
     letterSpacing: "-0.02em"
   display:
     fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "28px"
-    fontWeight: 500
+    fontSize: "24px"
+    fontWeight: 600
     lineHeight: 1.15
     letterSpacing: "-0.01em"
-  chapter:
+  figure:
     fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "24px"
-    fontWeight: 500
+    fontSize: "20px"
+    fontWeight: 600
     lineHeight: 1.3
   headline:
     fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "18px"
-    fontWeight: 500
+    fontSize: "15px"
+    fontWeight: 600
     lineHeight: 1.3
   body:
     fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "15px"
+    fontSize: "14px"
     fontWeight: 400
-    lineHeight: 1.5
+    lineHeight: 1.45
   control:
     fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "15px"
+    fontSize: "14px"
     fontWeight: 500
     lineHeight: 1
   small:
     fontFamily: "IBM Plex Sans, ui-sans-serif, system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 400
-    lineHeight: 1.5
+    lineHeight: 1.45
 rounded:
   small: "4px"
   control: "8px"
-  panel: "12px"
+  panel: "10px"
 spacing:
   micro: "4px"
   small: "8px"
   medium: "12px"
   large: "16px"
-  panel: "20px"
-  section: "32px"
-  columns: "48px"
+  pane: "14px 16px"
+  page: "20px"
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
@@ -83,7 +84,7 @@ components:
     typography: "{typography.control}"
     rounded: "{rounded.control}"
     padding: "0 16px"
-    height: "44px"
+    height: "36px"
   button-primary-hover:
     backgroundColor: "{colors.primary-hover}"
     textColor: "{colors.surface}"
@@ -93,19 +94,19 @@ components:
     typography: "{typography.control}"
     rounded: "{rounded.control}"
     padding: "0 16px"
-    height: "44px"
+    height: "36px"
   input:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
-    padding: "8px 12px"
-    height: "44px"
+    padding: "4px 10px"
+    height: "36px"
   panel:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.panel}"
-    padding: "20px"
+    padding: "14px 16px"
   badge-default:
     backgroundColor: "{colors.soft}"
     textColor: "{colors.ink}"
@@ -113,8 +114,13 @@ components:
     rounded: "{rounded.small}"
     padding: "0 8px"
     height: "24px"
+  sticker:
+    backgroundColor: "{colors.sticker}"
+    textColor: "{colors.on-sticker}"
+    typography: "{typography.lead-figure}"
+    rounded: "{rounded.control}"
   nav-active:
-    textColor: "{colors.ink}"
+    textColor: "{colors.surface}"
     typography: "{typography.control}"
     padding: "0 12px"
 ---
@@ -123,61 +129,62 @@ components:
 
 ## Overview
 
-**Creative North Star: "The Market Lens"**
+**Creative North Star: "The Forecourt Price Board"**
 
-The interface is a calm analytical workspace that brings a broad vehicle market into progressively sharper focus. Filters, charts, coverage signals, and Listings form one continuous investigation: start wide, narrow deliberately, understand the pattern, then inspect the evidence beneath it.
+People come to find out what a car is worth. Every page answers with prices first and uses the whole window to do it: filters in a fixed column on the left, results across everything that remains. The world is the Finnish registration plate and the used-car forecourt: a plate-blue header, a yellow windscreen sticker for the price that matters, and one color scale that says cheaper or dearer.
 
-Information density is welcome when it earns its place. The world is the registration plate and the dashboard gauge: neutral graphite surfaces, off-white text, one plate blue, compact type, tabular numerals, and familiar controls so the interface disappears into the task. It rejects marketplace clutter and advertising, intimidating financial-terminal density, decorative SaaS-dashboard styling, and charts that hide uncertainty or demand statistical expertise.
+Density is a feature. More data on screen beats more space around it, as long as each pane answers one question and the eye can find its heading. Text that only explains the interface or hedges a result does not go on the page; definitions and limits live in the Data guide.
 
-Desktop and mobile are equally real product surfaces. Public pages use up to 1360px. Layout changes structurally at 1100px, 960px, 650px and 400px: two-column areas stack, the car table becomes a compact list, and controls remain reachable. Filters respond to their own width. Motion is brief state feedback, normally 150ms, with reduced-motion preferences honored globally.
+Desktop and mobile are equally real. Pages fill the window up to 2560px with 20px margins. From 1101px the filter column is 272px wide and shows every filter. Panes sit on a 12-column grid that follows the width of the results area (760px, 1040px and 1400px), not the window. Below 1101px the filters move above the results and the less common ones sit behind More filters. Motion is brief state feedback, normally 150ms, with reduced-motion preferences honored globally.
 
 **Key Characteristics:**
 
-- Calm, trustworthy analysis rather than decorative dashboard theater.
-- Dense but legible information with clear comparison paths.
-- Visible freshness, Sample Size, completeness, and source context.
-- Familiar controls and restrained state-driven motion.
-- A continuous path from aggregate insight to underlying Listings.
+- Prices first, and no side margins on a wide screen.
+- Each pane answers one question, with its heading and its controls on one line.
+- One color scale for cheaper and dearer, everywhere.
+- One yellow price per answer.
+- A continuous path from the whole market to a single listing.
 
 ## Colors
 
-The palette is neutral graphite with one plate-blue accent and semantic colors reserved for coverage and failure states.
+Surfaces are cool blue-white or navy. Strong color belongs to the header, the price sticker, the price scale and the chart series.
 
-### Primary
+### Brand and action
 
-- **Plate Blue** (#1d4fb8, dark #3f6fd8): The primary action, the current selection and focus.
-- **Plate Blue, text** (#17479e, dark #8fb0f7): Selected text, the active tab line and, in dark mode, the asking-price series.
-- **Plate Wash** (#e3eafa, dark #232c40): Background of a selected item only.
+- **Plate Blue** (#173a94, dark #142b6b): The header band.
+- **Action Blue** (#1f52d6, dark #3f6ce6): The primary action, the current selection and focus.
+- **Plate Wash** (#dfe8ff, dark #223363): Selected items and filters that narrow the results.
+- **Sticker Yellow** (#ffd60a in both themes): The one price a page answers with, that car's dot on a gauge, the logo and Check price in the header. Text on it is #1a1600.
 
-### Secondary
+### Price scale
 
-- **Coverage Amber** (#8a4b0c): Incomplete or cautionary coverage states.
-- **Coverage Wash** (#f8ecdb): Background for warning states and observed-sold qualifications.
-- **Observed-Sold Orange** (#ad5216): The sold-price chart series, kept distinct from asking-price blue.
-- **Failure Red** (#b3261e): Errors and destructive operational states only.
-- **Failure Wash** (#fae8e6): Error-state backgrounds with readable dark red text.
+- **Cheaper** (#14a08d, dark #1fb09c) and **Dearer** (#c2183f, dark #d94a5f): Position against a median that is named beside it. Color strengthens up to 40% away; within 2% there is no color.
 
-### Neutral
+### Chart series
 
-- **Data Canvas** (#f4f4f5, dark #141415): The page background and lowest visual layer.
-- **Working Surface** (#ffffff, dark #1b1b1d): Panels, controls, active navigation, and overlays.
-- **Market Ink** (#18181a, dark #ededee): Primary text and the darkest brand mark.
-- **Quiet Grey** (#56565b, dark #a8a8ad): Supporting text, axes, timestamps, and metadata.
-- **Soft Field** (#e9e9eb, dark #28282b): Secondary neutral layer for grouped controls and low-emphasis areas.
-- **Structure Line** (text color at 12%): Dividers and structural boundaries.
-- **Control Border** (#85858b, dark #6e6e74): Input edges, at least 3:1 against the panel in both themes.
-- **History Grey** (#56565b, dark #a8a8ad): Neutral historical chart series.
-- **Chart Grid** (text color at 12%): Low-contrast chart guides that never compete with data.
+- **Asking** (#1f5ae0, dark #5b93ff), **Sold archive** (#b8500a, dark #e07b2e), **First seen sold** (#c4349b, dark #e261b0). The median on sold listings uses the sold color as its background.
+
+### Status
+
+- **Caution** (#8a4b0c on #f8ecdb) and **Failure** (#b3261e on #fae8e6): Warnings, errors and destructive administration only.
+
+### Surfaces
+
+- **Page** (#eaeff8, dark #0d1322), **Pane** (#ffffff, dark #161e33), **Soft** (#e0e8f6, dark #222d49).
+- **Ink** (#111a30, dark #eef2fb) and **Muted** (#4c5872, dark #a7b3cd).
+- **Control Border** (#7382a1, dark #66759a): Input edges, at least 3:1 against the pane.
 
 ### Public Implementation Tokens
 
-The root theme follows the system until a visitor chooses light or dark mode. The shared tokens in `globals.css` pair each light color with its dark equivalent. Use `--on-accent` for text on primary actions. The root theme owns semantic aliases for repeated interface and chart roles. Components consume these names rather than repeating literals: `--row-hover`, `--public-border-control`, `--public-chart-asking`, `--public-chart-sold`, `--public-chart-first-sold`, `--public-chart-history`, `--public-chart-grid`, `--public-chart-axis`, `--gauge-track`, and `--gauge-range`. `public.css` owns public layout and components; `globals.css` owns tokens, base controls and administrative layout.
+The root theme follows the system until a visitor chooses light or dark mode. `globals.css` pairs each light color with its dark equivalent and owns tokens, base controls and administrative layout. `public.css` owns public layout and components. Components use the names, never literals: `--sticker`, `--on-sticker`, `--cheaper`, `--dearer`, `--on-sold`, `--public-chart-*`, `--gauge-track`, `--gauge-range`, `--row-hover` and `--public-border-control`. `lib/price-position.ts` decides the direction and strength of a price color.
 
 ### Named Rules
 
-**The Plate Blue Rule.** Plate Blue identifies action, selection, or meaningful state. It is never ambient decoration and should remain visually scarce: one filled blue button per form, and links are underlined text in the surrounding color. Bars, dots and gauge bands are neutral grey.
+**The One Sticker Rule.** Yellow marks the main price. Do not use it for a second figure in the same answer, for decoration or for warnings.
 
-**The Coverage Is Content Rule.** Warning and danger colors communicate data quality or failure, never visual variety. Every semantic color must be paired with explicit text or structure so meaning never depends on hue alone.
+**The Named Median Rule.** Teal and crimson always compare with something the page names ("vs all", "vs similar", "vs this car"). Never use them for good and bad.
+
+**The More Than Hue Rule.** Every color is paired with a sign, a value, a shape or a position.
 
 ## Typography
 
@@ -187,30 +194,28 @@ The root theme follows the system until a visitor chooses light or dark mode. Th
 
 ### Hierarchy
 
-Seven sizes: 40, 28, 24, 18, 15 and 13px, plus 16px for form fields on phones. Two weights: 400 and 500. Only the wordmark uses 600.
-
-- **Lead figure** (500, 40px): The one price a page answers with.
-- **Display** (500, 28px; 24px on phones): Page headings.
-- **Chapter** (500, 24px): A group of sections, and the values above a chart.
-- **Headline** (500, 18px; 15px for a subsection): Section headings and prices in lists.
-- **Body** (400, 15px, line-height 1.5): Text, controls and tables. Prose stays within about 72 characters.
-- **Small** (400, 13px): Field labels, table headings, axes and metadata. Always sentence case.
+- **Lead figure** (700, 36px; 32px in a row of figures): The sticker price.
+- **Display** (600, 24px; 22px on phones): Page headings.
+- **Figure** (600, 20px; 18px in a chart legend): Other key figures.
+- **Headline** (600, 15px): Pane headings and car names.
+- **Body** (400, 14px): Text, controls and tables. Prose stays within about 72 characters.
+- **Small** (400, 13px): Labels, table headings and metadata. Axis values and matrix headings use 12px.
 
 ### Named Rules
 
-**The One Voice Rule.** Use one sans family across the product. Hierarchy comes from size, color and spacing, not from heavier weights or a display face.
+**The One Voice Rule.** Use one sans family across the product. Hierarchy comes from size, weight and color, not from a display face.
 
 **The Numbers Hold Still Rule.** Prices, counts, mileage, timestamps, and axis values always use tabular numerals so comparisons do not jitter.
 
 ## Elevation
 
-A panel holds controls or one answer: the filters, the price of a listing, an empty list. Everything else is a section on the page, separated by space and a hairline. Dark mode uses surface steps and hairlines instead of shadows.
+A pane holds one answer and stands out by its surface color alone, with 12px between panes. Panes have no shadow and no border.
 
 ### Shadow Vocabulary
 
-- **Surface Boundary** (`--shadow-border`): Panels and secondary buttons.
+- **Surface Boundary** (`--shadow-border`): Administrative panels and secondary buttons.
 - **Surface Hover** (`--shadow-border-hover`): Secondary buttons on hover.
-- **Floating** (`0 0 0 1px` line plus `0 8px 24px` at 12–16% black): Menus, tooltips and the comparison tray.
+- **Floating** (`0 0 0 1px` line plus `0 8px 24px` at 24% black): Menus, tooltips and the comparison tray.
 
 ### Named Rules
 
@@ -224,49 +229,49 @@ Components are dense, familiar, and precise. Their visual personality comes from
 
 ### Buttons
 
-- **Shape:** Compact rounded rectangle (8px) with a 44px minimum height and 16px horizontal padding.
-- **Primary:** Plate Blue background, white text, and 500-weight type.
+- **Shape:** Compact rounded rectangle (8px), 36px high with a mouse and 44px on touch screens.
+- **Primary:** Action Blue background, white text, and 500-weight type.
 - **Hover / Focus / Active:** A darker blue on hover; a 3px blue focus outline with 2px offset; 150ms transitions on the shared `--ease` curve; a 0.98 pressed scale.
-- **Secondary:** White Working Surface with Market Ink and the Surface Boundary shadow; hover uses Surface Hover.
+- **Secondary:** Pane surface with Ink and the Surface Boundary shadow; hover uses Surface Hover.
 - **Disabled:** Neutral fill and text, no pointer action, and no pressed transform.
 
 ### Status Badges
 
 - **Style:** Compact label with a 4px radius, 24px height and 13px sentence-case text, in administration too.
-- **State:** Neutral for default/current; Coverage Wash and Coverage Amber for caution; Failure Wash and Failure Red for error; every state retains a text label.
+- **State:** Neutral for default/current; the caution and failure pairs for problems; every state retains a text label.
 
-### Cards / Containers
+### Panes
 
-- **Corner Style:** Gently curved working surfaces (12px).
-- **Background:** White Working Surface on the Data Canvas.
-- **Shadow Strategy:** Surface Boundary at rest; ordinary containers do not float higher.
-- **Border:** Sections use a hairline above them, not a frame; never add colored side stripes as decoration.
-- **Internal Padding:** 20px, 16px on phones, and 24px for login, page errors and empty lists. Snapshot values share one bounded strip instead of becoming separate cards.
+- **Shape:** 10px radius, 14px by 16px padding, 12px on phones.
+- **Head:** One line with the heading, then quiet context, then the pane's own controls at the right.
+- **Placement:** Panes in a row fill the row and share its height. A pane that would leave a wide empty area belongs in a narrower column or shares its row. Long text runs in columns.
+- **Never** add colored side stripes.
 
 ### Inputs / Fields
 
-- **Style:** White field, 1px neutral stroke, 8px radius, 44px minimum height, and 8px by 12px padding. Selects and pickers share one chevron.
-- **Focus:** Plate Blue border plus a 3px translucent blue focus ring.
+- **Style:** Pane-colored field, 1px neutral stroke, 8px radius, 36px high with a mouse and 44px on touch screens. A field that narrows the results is filled with Plate Wash. Selects and pickers share one chevron.
+- **Focus:** Action Blue border plus a 3px translucent blue focus ring.
 - **Error / Disabled:** Semantic text must explain failures; disabled fields use a neutral surface and retain legible labels. Placeholder copy must meet body-text contrast expectations.
-- **Grouping:** The filter form stays visible above its results. Listings show make, model, years, price and maximum mileage; Research shows make, model, years and availability. Everything else, including observation dates, sits behind More filters. Applied filters that are hidden appear as labels beside Reset. Sorting applies on change, stays beside the results and survives filter resets. Reset changes only the edited group. Applying returns to its result; evidence paging and listing returns stay at their source table.
+- **Grouping:** On wide screens every filter is visible in the left column. On narrow screens, and while comparing two groups, Listings show make, model, years, price and mileage, and Research shows make, model, years and availability; the rest sit behind More filters, and hidden filters in use appear as labels. Sorting applies on change, stays beside the results and survives filter resets. Reset changes only the edited group. Applying returns to its result; evidence paging and listing returns stay at their source table.
 
 ### Navigation
 
-- **Style:** Text tabs on the header line, with an Plate Blue underline for the active destination. Check a listing and Data guide sit with the theme switch as tools, not destinations.
-- **Responsive behavior:** Below 960px the four destinations take their own row. The Data guide becomes an icon with an accessible name. Administrative navigation appears only inside the admin context and never in the public header.
+- **Style:** Destinations sit in the plate-blue header, with a lighter fill for the active one. The header also holds a field for checking a listing by link or ID, the Data guide and the theme switch. Below 1321px the field becomes a link.
+- **Responsive behavior:** Below 1101px the four destinations take their own row. The Data guide becomes an icon with an accessible name. Administrative navigation appears only inside the admin context and never in the public header.
 
-### Market Snapshot and Coverage
+### Key figures and tables
 
-- **Snapshot:** Lead with one large median, followed by its supporting values in the same panel, not a grid of floating KPI cards. On Research the median comes before the chart. Charts and summaries default to the median; the average is optional.
-- **Coverage:** Present completeness, freshness, Sample Size, included listing states, and observation basis as structured content with plain-language status. Never use a colored side stripe.
-- **Listing density:** Coverage is one line above the results. Its status and explanation are always visible, for every completeness level; the facts open on request. Save view and Copy link sit in the page heading.
-- **Car table:** Listings, research evidence and comparable cars share one table (`car-table.tsx`): photo and name, price, year, mileage, features, seller, actions. Name the price type on a row only when asking and sold prices are mixed.
-- **Listing detail:** The price and its position among comparable cars come first. Draw a history chart only when the price changed; otherwise say that it stayed the same.
-- **Interpretation:** A concise computed market signal may precede a trend chart, but it must state the observed window, latest sample, and a vehicle-mix caveat.
+- **Key figures:** One row across the page. The sticker leads, the sold median follows in its series color, then the middle 50% with its gauge, then plain figures. Medians are the default; the average is optional in charts.
+- **No filler:** No collection status, sample disclaimers or instructions on result pages. A price count beside a price is data and stays.
+- **Year and mileage map** (`year-mileage.tsx`): Median price for each model year and 25,000 km band, colored on the price scale. Cells with fewer than five prices are faded.
+- **Feature table** (`feature-table.tsx`): Fuel, transmission and body style in one table with the difference from the overall median.
+- **Car table** (`car-table.tsx`): Listings, research evidence and comparable cars share one table with one fact per column. A column nobody has data for is left out. A narrower table drops body style, transmission, location and last seen in that order, then becomes a list. Headings sort by price, year and mileage. Name the price type on a row only when asking and sold prices are mixed.
+- **"vs similar":** The price against the median for the same model year and mileage band, only for one model without a price limit and with at least five prices.
+- **Listing detail:** Photos, the price with its position, and the specifications share the first screen. Draw a history chart only when the price changed; otherwise say that it stayed the same.
 
 ### Price Gauge
 
-The signature detail. `price-gauge.tsx` is the only way a price spread is drawn: a track, the middle 50% shaded, a tick at the median, and a blue dot for one car. It appears on Market, Research, listing pages and Check a listing. The matching symbol sits beside the label it explains. Gauges shown together share one scale.
+The signature detail. `price-gauge.tsx` is the only way a price spread is drawn: the cheaper quarter, the middle 50% and the dearer quarter, a tick at the median, and a yellow dot for one car. It appears on Market, Research, listing pages and Check a listing. The matching symbol sits beside the label it explains. Gauges shown together share one scale.
 
 ### Icons
 
@@ -274,12 +279,12 @@ One line set in `ui-icon.tsx`, 18px with a 1.5 stroke, in the color of the text 
 
 ### Data Visualizations
 
-- **Series:** Asking price uses Plate Blue, prices shown on observed-sold listings use Observed-Sold Orange, and counts, distributions and neutral history use grey. Observed-sold values are listing evidence, never described as confirmed transaction prices. Do not encode two concepts with color alone.
-- **Context:** Every chart carries a plain-language title, unit, time scope, Sample Size or coverage context where relevant, and an accessible summary or exact-data table when practical.
-- **Interaction:** Tooltips reveal precise values without hiding the overall pattern. Legends sit near the data and wrap on narrow screens.
+- **Series:** Asking, Sold archive and First seen sold keep their own color and marker everywhere. Price bands and scatter dots use the price scale. Sold prices are advertised prices, never described as confirmed transaction prices; the series names link to the Data guide.
+- **Context:** Every chart carries a plain title, units, and price counts in its legend or table. Provide exact values in a table.
+- **Interaction:** The history legend shows the values of the period under the cursor.
 - **Loading / Empty:** Use skeletons for loading and explanatory empty states that help users adjust scope or understand missing evidence.
 - **Comparison tables:** Keep two cars readable side by side on phones. Wider comparisons scroll inside a named, keyboard-focusable region with sticky detail labels. Reference and differences-only choices travel in the URL and through detail navigation. One-car and identical-field states explain what is shown.
-- **Compared histories:** Show both groups with a shared euro scale, each group's own dates, interval and scope, and exact-value tables. Place charts beside each other above 960px and stack below it. Period drill-down edits only its group. Solid segments interpolate between observations. Use orange squares for the sold archive and green diamonds for first detections after the baseline. Only observed values get markers. Hollow markers indicate fewer than five prices. Independent dates remain visible.
+- **Compared histories:** Show both groups with a shared euro scale, each group's own dates, interval and scope, and exact-value tables. Place charts beside each other when the results area allows it. Period drill-down edits only its group. Solid segments interpolate between observations. Use orange squares for the sold archive and magenta diamonds for first detections after the baseline. Only observed values get markers. Hollow markers indicate fewer than five prices. Independent dates remain visible.
 - **Equipment:** Disclose an aligned table of recorded source labels, with Recorded/Not recorded cells. Differences-only hides shared equipment rows. Unrecorded never means absent; do not imply label synonyms have been normalized.
 - **Continuing a comparison:** Opening a shared view is read-only. An explicit Choose more cars action carries that view into browser selection; saved cars and research views remain independent. Explain replacement of a different selection and stop navigation if persistence fails.
 - **Refresh:** Keep previously loaded saved-car observations visible while refreshing or after a failure, with explicit state text and their observation dates. A successful response replaces them, including when a car is no longer available.
@@ -291,8 +296,8 @@ One line set in `ui-icon.tsx`, 18px with a 1.5 stroke, in the color of the text 
 ### Do:
 
 - **Do** make the primary comparison or trend understandable before exposing secondary detail.
-- **Do** keep freshness, Sample Size, completeness, and data source visible near the result they qualify.
-- **Do** use Plate Blue for action, selection, or asking-price evidence—not decoration.
+- **Do** use the full width of the window, and check wide screens for empty areas.
+- **Do** give each pane one question and a heading that names it.
 - **Do** pair color with labels, line styles, position, or table values so charts remain understandable without color perception.
 - **Do** preserve the broad-to-specific path from market overview to make, model, segment, and underlying Listings.
 - **Do** use semantic HTML, visible focus, adequate touch targets, reduced-motion handling, and chart summaries or data tables as the lightweight accessibility baseline.
@@ -300,11 +305,11 @@ One line set in `ui-icon.tsx`, 18px with a 1.5 stroke, in the color of the text 
 ### Don't:
 
 - **Don't** introduce marketplace clutter and advertising or turn the product into a marketplace clone.
-- **Don't** create intimidating financial-terminal density; progressive detail must keep the first reading approachable.
+- **Don't** add text that explains the interface, hedges a result or repeats what the page shows.
 - **Don't** use decorative SaaS-dashboard styling, gratuitous cards, glass effects, gradient text, or ornamental motion.
-- **Don't** hide uncertainty, omit coverage context, or make incomplete observations feel more authoritative than they are.
-- **Don't** make statistical expertise a prerequisite for understanding a chart; explain the comparison in plain language.
-- **Don't** use colored side-stripe borders greater than 1px on coverage, notices, cards, or callouts.
+- **Don't** present a median from fewer than five prices like the others; fade it.
+- **Don't** make statistical expertise a prerequisite for understanding a chart.
+- **Don't** use colored side-stripe borders greater than 1px on notices, panes, or callouts.
 - **Don't** pair a visible border or ring with a soft shadow wider than 8px on ordinary controls or panels.
 - **Don't** repeat tiny uppercase tracked eyebrows above every section or use numbered markers as decorative scaffolding.
 - **Don't** introduce new chart colors as one-off literals; assign a named semantic role and keep the same meaning across views.

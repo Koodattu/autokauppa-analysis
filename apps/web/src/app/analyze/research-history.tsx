@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { memo, useState } from "react";
+import { memo, useState, type ReactNode } from "react";
 import type { AnalyticsTimeSeriesResponse } from "@/lib/api";
 import { formatCurrency, formatDate, formatMonthDay, formatMonthYear, formatNumber } from "@/lib/format";
 import { researchHref } from "@/lib/research-navigation";
@@ -81,50 +81,50 @@ export function ResearchHistory({
   const [stat, setStat] = useState("Median");
   const average = hasMeans && stat === "Average";
   const [low, high] = extent(groups, average);
+  const statistic = hasMeans && (
+    <div className="switcher" role="group" aria-label="Price statistic">
+      {["Median", "Average"].map((label) => (
+        <button key={label} type="button" aria-pressed={stat === label} onClick={() => setStat(label)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
   return (
-    <section id="research-trend" className="trend">
-      <div className="trend-heading">
-        <h2>{overview ? "Monthly prices" : "Price history"}</h2>
-        {hasMeans && (
-          <div className="switcher" role="group" aria-label="Price statistic">
-            {["Median", "Average"].map((label) => (
-              <button key={label} type="button" aria-pressed={stat === label} onClick={() => setStat(label)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className={comparison ? "research-history-grid" : ""}>
-        {groups.map((series, index) => (
-          <PriceSeries
-            key={JSON.stringify(series.appliedFilters) + index}
-            series={series}
-            compare={index === 1}
-            paired={!!comparison}
-            params={params}
-            average={average}
-            low={low}
-            high={high}
-          />
-        ))}
-      </div>
+    <section id="research-trend" className={comparison ? "trend paired" : "trend"} aria-label="Price history">
+      {groups.map((series, index) => (
+        <PriceSeries
+          key={JSON.stringify(series.appliedFilters) + index}
+          title={comparison
+            ? `${index ? "Comparison" : "Primary"} · ${[series.appliedFilters.make, series.appliedFilters.model].filter(Boolean).join(" ") || "All makes"}`
+            : overview ? "Monthly prices" : "Price history"}
+          controls={statistic}
+          series={series}
+          compare={index === 1}
+          params={params}
+          average={average}
+          low={low}
+          high={high}
+        />
+      ))}
     </section>
   );
 }
 
 function PriceSeries({
+  title,
+  controls,
   series,
   compare,
-  paired,
   params,
   average,
   low,
   high,
 }: {
+  title: string;
+  controls: ReactNode;
   series: Series;
   compare: boolean;
-  paired: boolean;
   params: WebSearchParams;
   average: boolean;
   low: number;
@@ -154,46 +154,44 @@ function PriceSeries({
       first && last && first.i !== last.i && count(first.p, lane) >= 5 && count(last.p, lane) >= 5
         ? (last.value / first.value - 1) * 100
         : null;
-    return { lane, points, first, last, delta };
+    return { lane, points, first, delta };
   });
   const sparse = lines.some(({ lane, points }) => points.some(({ p }) => count(p, lane) < 5));
   const gaps = lines.some(({ points }) => points.some(({ i }, j) => j && points[j - 1].i < i - 1));
   const showData = lines.some((line) => line.points.length);
 
   return (
-    <section className="chart-panel price-series" id={compare ? "comparison-history" : "primary-history"}>
-      {paired && (
-        <h3>
-          {compare ? "Comparison" : "Primary"} ·{" "}
-          {[filters.make, filters.model].filter(Boolean).join(" ") || "All makes"}
-        </h3>
-      )}
-      <div className="price-keys">
-        {lines.map(({ lane, last, first, delta }) => (
-          <div key={lane} className={lane}>
-            <span>
-              <i />
-              {names[lane]}
-            </span>
-            <strong>{last ? formatCurrency(Math.round(last.value)) : "–"}</strong>
-            {delta !== null && (
-              <b>
-                {delta > 0 ? "+" : ""}
-                {formatNumber(Number(delta.toFixed(1)))}%
-              </b>
-            )}
-            <small>
-              {last
-                ? (delta !== null
-                    ? (interval === "month" || first.p.bucket.slice(0, 4) !== last.p.bucket.slice(0, 4)
-                        ? label(first.p.bucket)
-                        : short(first.p.bucket)) + " – "
-                    : "") + label(last.p.bucket)
-                : "No prices"}
-            </small>
-          </div>
-        ))}
+    <section className="pane chart-panel price-series" id={compare ? "comparison-history" : "primary-history"}>
+      <div className="pane-head">
+        <h2>{title}</h2>
+        {row && <span className="pane-meta">{interval === "week" && "Week of "}{label(row.bucket)}</span>}
+        {row && (row.includesCurrentRun || row.includesSoldRun) && (
+          <Link prefetch={false} href={periodHref(params, series, row, compare)}>View period</Link>
+        )}
+        {controls}
       </div>
+      {row && (
+        <div className="price-keys">
+          {lines.map(({ lane, first, delta }) => {
+            const value = price(row, lane, average);
+            const name = <><i />{names[lane]}</>;
+            return (
+              <div key={lane} className={lane}>
+                <span>{lane === "asking" ? name : <Link href="/methodology#sold" prefetch={false}>{name}</Link>}
+                {delta !== null && (
+                  <b>
+                    {delta > 0 ? "+" : ""}
+                    {formatNumber(Number(delta.toFixed(1)))}% since{" "}
+                    {interval === "month" ? formatMonthYear(first.p.bucket) : formatMonthDay(first.p.bucket)}
+                  </b>
+                )}</span>
+                <strong>{value === null ? valueLabel(row, lane, average).slice(2) : formatCurrency(Math.round(value))}</strong>
+                {value !== null && <small>{formatNumber(count(row, lane))} {count(row, lane) === 1 ? "price" : "prices"}</small>}
+              </div>
+            );
+          })}
+        </div>
+      )}
       {showData && (
         <div className="trend-frame">
           <div className="trend-plot" aria-hidden="true">
@@ -217,7 +215,7 @@ function PriceSeries({
                             y1={y(prev.value) + "%"}
                             y2={y(value) + "%"}
                             stroke="currentColor"
-                            strokeWidth="2.4"
+                            strokeWidth="2.5"
                           />
                         )}
                         {(points.length < 60 || i === index || boundary || count(p, lane) < 5) && (
@@ -225,7 +223,7 @@ function PriceSeries({
                             <g
                               stroke="currentColor"
                               strokeWidth="2"
-                              fill={count(p, lane) < 5 ? "var(--background)" : "currentColor"}
+                              fill={count(p, lane) < 5 ? "var(--panel)" : "currentColor"}
                             >
                               {lane === "first-sold" ? (
                                 <path d="M0 -4.5 4.5 0 0 4.5 -4.5 0Z" />
@@ -289,31 +287,11 @@ function PriceSeries({
           for a trend.
         </p>
       )}
-      {row && (
-        <div className="period-readout">
-          <strong>
-            {interval === "week" && "Week of "}
-            {label(row.bucket)}
-          </strong>
-          {lanes.map((lane) => (
-            <span key={lane} className={lane}>
-              <i />
-              {names[lane]} {valueLabel(row, lane, average)}
-            </span>
-          ))}
-          {(row.includesCurrentRun || row.includesSoldRun) && (
-            <Link prefetch={false} href={periodHref(params, series, row, compare)}>
-              View period
-            </Link>
-          )}
-        </div>
+      {(gaps || sparse) && (
+        <p className="trend-notes">
+          {gaps && <span>Lines interpolate across gaps.</span>} {sparse && <span>Hollow points have fewer than five prices.</span>}
+        </p>
       )}
-      <div className="trend-notes">
-        {lines.some((line) => line.delta !== null) && <span>Changes can reflect a different mix of cars.</span>}
-        {gaps && <span>Lines interpolate across gaps. Only markers show observations.</span>}
-        {sparse && <span>Hollow points have fewer than five prices.</span>}
-        {availability !== "current" && <span><Link href="/methodology#sold">Sold listings</Link> show advertised prices. Sale prices are unknown.</span>}
-      </div>
       {!!rows.length && <PeriodTable series={series} compare={compare} average={average} params={params} />}
     </section>
   );

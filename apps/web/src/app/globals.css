@@ -2,31 +2,39 @@
 
 :root {
   color-scheme: light dark;
-  --background: light-dark(#f4f4f5, #141415);
-  --panel: light-dark(#fff, #1b1b1d);
-  --soft: light-dark(#e9e9eb, #28282b);
-  --row-hover: light-dark(#ebebed, #1f1f21);
-  --foreground: light-dark(#18181a, #ededee);
-  --muted: light-dark(#56565b, #a8a8ad);
-  --line: light-dark(rgb(24 24 26 / 12%), rgb(237 237 238 / 12%));
-  --public-border-control: light-dark(#85858b, #6e6e74);
-  /* Plate blue: the main action, the selection and asking prices. */
-  --accent: light-dark(#1d4fb8, #3f6fd8);
-  --accent-hover: light-dark(#163f96, #3560c2);
-  --accent-strong: light-dark(#17479e, #8fb0f7);
-  --accent-soft: light-dark(#e3eafa, #232c40);
+  --background: light-dark(#eaeff8, #0d1322);
+  --panel: light-dark(#fff, #161e33);
+  --soft: light-dark(#e0e8f6, #222d49);
+  --row-hover: light-dark(#f0f4fc, #1c2640);
+  --foreground: light-dark(#111a30, #eef2fb);
+  --muted: light-dark(#4c5872, #a7b3cd);
+  --line: light-dark(rgb(30 50 110 / 14%), rgb(170 190 240 / 15%));
+  --public-border-control: light-dark(#7382a1, #66759a);
+  /* Plate blue: the header, the main action, the selection and asking prices. */
+  --brand: light-dark(#173a94, #142b6b);
+  --accent: light-dark(#1f52d6, #3f6ce6);
+  --accent-hover: light-dark(#1a45b6, #3560d2);
+  --accent-strong: light-dark(#1a45b6, #9dbcff);
+  --accent-soft: light-dark(#dfe8ff, #223363);
   --on-accent: #fff;
+  /* Windscreen price sticker: the one price a page answers with. */
+  --sticker: #ffd60a;
+  --on-sticker: #1a1600;
+  /* One price scale: cheaper or dearer than the median shown beside it. */
+  --cheaper: light-dark(#14a08d, #1fb09c);
+  --dearer: light-dark(#c2183f, #d94a5f);
   --warning: light-dark(#8a4b0c, #e5b27a);
-  --warning-soft: light-dark(#f8ecdb, #332a1f);
+  --warning-soft: light-dark(#f8ecdb, #3a2f22);
   --danger: light-dark(#b3261e, #f08a80);
-  --danger-soft: light-dark(#fae8e6, #3a2322);
-  --shadow-border: 0 0 0 1px var(--line), 0 1px 2px light-dark(rgb(0 0 0 / 5%), transparent);
+  --danger-soft: light-dark(#fae8e6, #43252b);
+  --shadow-border: 0 0 0 1px var(--line);
   --shadow-border-hover: 0 0 0 1px var(--public-border-control);
-  --gauge-track: light-dark(#dcdcdf, #323236);
-  --gauge-range: light-dark(#84848b, #7b7b82);
-  --public-chart-asking: light-dark(#1d4fb8, #8fb0f7);
-  --public-chart-sold: light-dark(#ad5216, #dc935c);
-  --public-chart-first-sold: light-dark(#26766a, #6cb7a6);
+  --gauge-track: light-dark(#d7dff0, #2b3757);
+  --gauge-range: light-dark(#6b7ba3, #8493bb);
+  --public-chart-asking: light-dark(#1f5ae0, #5b93ff);
+  --public-chart-sold: light-dark(#b8500a, #e07b2e);
+  --on-sold: light-dark(#fff, #1d0d00);
+  --public-chart-first-sold: light-dark(#c4349b, #e261b0);
   --public-chart-history: var(--muted);
   --public-chart-grid: var(--line);
   --public-chart-axis: var(--muted);
@@ -64,8 +72,8 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-plex), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.45;
 }
 
 h1,
@@ -88,18 +96,20 @@ h4 {
 }
 
 h1 {
-  font-size: 28px;
+  font-size: 24px;
+  font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.15;
 }
 
 h2 {
-  font-size: 18px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 b,
 strong {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 p,
@@ -123,7 +133,7 @@ a:hover {
 button,
 .button-link {
   display: inline-flex;
-  min-height: 44px;
+  min-height: 36px;
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
@@ -171,14 +181,14 @@ button:disabled,
 input,
 select {
   width: 100%;
-  min-height: 44px;
+  min-height: 36px;
   border: 1px solid var(--public-border-control);
   border-radius: 8px;
   background-color: var(--panel);
   color: var(--foreground);
   font: inherit;
-  font-size: 15px;
-  padding: 8px 12px;
+  font-size: 14px;
+  padding: 4px 10px;
   transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
 }
 
@@ -283,10 +293,11 @@ progress::-moz-progress-bar {
   white-space: nowrap;
 }
 
+/* Pages use the whole window. */
 .shell {
-  width: min(1240px, calc(100vw - 40px));
+  max-width: 2560px;
   margin: 0 auto;
-  padding: 0 0 56px;
+  padding: 0 20px 56px;
 }
 
 .admin-link {
@@ -316,7 +327,7 @@ progress::-moz-progress-bar {
 .metric,
 .table-wrap,
 .login-panel {
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--panel);
   box-shadow: var(--shadow-border);
 }
@@ -1051,8 +1062,7 @@ tbody tr:last-child td {
 
 @media (max-width: 760px) {
   .shell {
-    width: min(100vw - 24px, 1240px);
-    padding-bottom: 36px;
+    padding: 0 12px 36px;
   }
 
   .admin-link {
@@ -1130,5 +1140,14 @@ tbody tr:last-child td {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+@media (pointer: coarse) {
+  button,
+  .button-link,
+  input,
+  select {
+    min-height: 44px;
   }
 }

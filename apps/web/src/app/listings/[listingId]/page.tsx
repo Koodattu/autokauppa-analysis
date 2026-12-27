@@ -1,6 +1,5 @@
 import { CarTable } from "../../car-table";
 import Link from "next/link";
-import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import {
   ApiError,
@@ -98,15 +97,16 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
 
       <div className="listing-hero">
         {data.imageMetadata.length > 0 && <ListingGallery images={data.imageMetadata} title={title} />}
-        <aside className="listing-summary panel">
+        <div className="listing-side">
+        <aside className="listing-summary pane">
           <div className="listing-price">
-            <span className="price-label">
-              {data.listing.availability === "sold" ? "Price shown on sold ad" : "Asking price"}
-              <span className={`status-badge status-${statusTone(data.listing.availability)}`}>
-                {labelAvailability(data.listing.availability)}
+            <div className="sticker">
+              <span className="price-label">
+                {data.listing.availability === "sold" ? "Price shown on sold ad" : "Asking price"}
+                <span>{labelAvailability(data.listing.availability)}</span>
               </span>
-            </span>
-            <strong className="price-value">{formatListingPrice(data.listing.askingPriceEur ?? data.listing.observedSoldPriceEur)}</strong>
+              <strong className="price-value">{formatListingPrice(data.listing.askingPriceEur ?? data.listing.observedSoldPriceEur)}</strong>
+            </div>
             <PricePosition context={data.marketContext} price={data.listing.askingPriceEur ?? data.listing.observedSoldPriceEur} />
             {data.listing.availability === "sold" && <p>The actual sale price is unknown.</p>}
           </div>
@@ -120,20 +120,21 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
           </dl>
           {!data.imageMetadata.length && <small className="muted">No images observed</small>}
         </aside>
-        <section className="section history-panel" id="history">
+        <section className="pane history-panel" id="history">
+          <div className="pane-head">
           <h2>Price history</h2>
-          <p className="muted">
+          <span className="pane-meta">
             {data.history.length === 500 ? "Latest " : ""}{formatNumber(data.history.length)} {data.history.length === 1 ? "observation" : "observations"}
             {" · "}{formatNumber(data.marketContext.observedDays)} {data.marketContext.observedDays === 1 ? "day" : "days"} from first to last
             {" · "}{formatNumber(data.marketContext.recordedPriceChangeCount)} recorded price {data.marketContext.recordedPriceChangeCount === 1 ? "change" : "changes"}
-          </p>
+          </span>
+          </div>
           {data.history.length === 0 ? (
             <p className="muted">No history recorded.</p>
           ) : (
             <>
               <HistoryInsight history={data.history} />
               {priceChanged && <LazyListingHistoryChart history={data.history} />}
-              <p className="muted">Changes between observations may be missing.</p>
               <details className="disclosure"><summary>View recorded observations</summary><div className="table-scroll" tabIndex={0} role="region" aria-label="Listing observations">
                 <table className="data-table">
                   <thead>
@@ -161,30 +162,26 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
             </>
           )}
         </section>
+        </div>
+        {detailGroups.length > 0 ? (
+          <section id="specs" className="pane spec-groups" aria-label="Vehicle details">
+            {detailGroups.map((group) => (
+              <section key={group.title}>
+                <div className="pane-head"><h2>{group.title}</h2></div>
+                <dl className="summary-list">
+                  {group.rows.map((row) => <SummaryRow key={row.label} label={row.label} value={row.value} />)}
+                </dl>
+              </section>
+            ))}
+          </section>
+        ) : null}
       </div>
-      <MarketContext context={data.marketContext} returnTo={listingsHref} />
+      <MarketContext context={data.marketContext} price={data.listing.askingPriceEur ?? data.listing.observedSoldPriceEur} returnTo={listingsHref} />
 
-      {detailGroups.length > 0 ? (
-        <section id="specs" className="section spec-groups" aria-label="Vehicle details">
-          {detailGroups.map((group) => (
-            <section key={group.title}>
-              <h2>{group.title}</h2>
-              <dl className="details">
-                {group.rows.map((row) => (
-                  <Fragment key={row.label}>
-                    <dt>{row.label}</dt>
-                    <dd>{row.value}</dd>
-                  </Fragment>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </section>
-      ) : null}
-
+      <div className="listing-panes">
       {details?.equipmentGroups?.length ? (
-        <section className="section">
-          <h2>Equipment</h2>
+        <section className="pane">
+          <div className="pane-head"><h2>Equipment</h2></div>
           <div className="equipment-groups">
             {details.equipmentGroups.map((group) => (
               <section key={group.label}>
@@ -201,25 +198,31 @@ export default async function ListingPage({ params, searchParams }: PageProps) {
       ) : null}
 
       {details?.sellerNotes ? (
-        <section className="section seller-notes">
-          <h2>Seller notes</h2>
-          <p>{details.sellerNotes}</p>
+        <section className="pane seller-notes">
+          <div className="pane-head"><h2>Seller notes</h2></div>
+          <div className="notes">
+            {details.sellerNotes.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph.trim()}</p>)}
+          </div>
         </section>
       ) : null}
+      </div>
     </main>
   );
 }
 
-function MarketContext({ context, returnTo }: { context: PublicListingDetailResponse["marketContext"]; returnTo: string }) {
+function MarketContext({ context, price, returnTo }: { context: PublicListingDetailResponse["marketContext"]; price: number | null; returnTo: string }) {
   const priceBasis = context.priceBasis === "asking"
     ? "asking price"
     : context.priceBasis === "observed_sold"
       ? "price on sold listings"
       : "price";
   return (
-    <section id="peers" className="section market-context-panel" aria-labelledby="market-context-title">
-      <h2 id="market-context-title">Comparable cars</h2>
-      <p className="muted">{context.cohortDescription}. This car is excluded.</p>
+    <section id="peers" className="pane market-context-panel" aria-labelledby="market-context-title">
+      <div className="pane-head">
+        <h2 id="market-context-title">Comparable cars</h2>
+        <span className="pane-meta">Same make and model, similar year and mileage</span>
+        {context.comparisonHref && <Link className="button-link secondary-button" href={context.comparisonHref}>Adjust the comparison group</Link>}
+      </div>
       <dl className="figures">
         <SummaryRow label={`Median ${priceBasis}`} value={formatCurrency(context.medianPriceEur)} />
         <SummaryRow label="Middle 50%" value={formatPriceRange(context.priceP25Eur, context.priceP75Eur)} />
@@ -229,16 +232,19 @@ function MarketContext({ context, returnTo }: { context: PublicListingDetailResp
       {context.sampleSize > 0 && context.sampleSize < 5 ? (
         <p className="caution">Too few prices to rank this car. Check the individual listings.</p>
       ) : null}
-      {context.limitations?.map((limitation) => <p className="muted" key={limitation}>{limitation}</p>)}
       {context.comparableListings?.length ? (
-        <CarTable
-          cars={context.comparableListings}
-          hrefFor={(id) => `/listings/${id}?${new URLSearchParams({ returnTo })}`}
-          label="Comparable cars"
-        />
+        <div className="table-scroll" role="region" aria-label="Comparable car table" tabIndex={0}>
+          <CarTable
+            cars={context.comparableListings}
+            hrefFor={(id) => `/listings/${id}?${new URLSearchParams({ returnTo })}`}
+            label="Comparable cars"
+            reference={price !== null && price > 0
+              ? { label: "vs this car", title: "Compared with the price of this listing", priceFor: () => price }
+              : null}
+          />
+        </div>
       ) : null}
       {!context.sampleSize && <p>No other priced listings meet these comparison criteria.</p>}
-      {context.comparisonHref && <Link className="button-link secondary-button" href={context.comparisonHref}>Adjust the comparison group</Link>}
     </section>
   );
 }
@@ -260,7 +266,7 @@ function PricePosition({ context, price }: { context: PublicListingDetailRespons
       <li><GaugeMark of="median" />Median {formatCurrency(context.medianPriceEur)}</li>
       <li><GaugeMark of="range" />Middle 50% {formatPriceRange(context.priceP25Eur, context.priceP75Eur)}</li>
     </ul>
-    <p>Based on <a href="#peers">{formatNumber(context.sampleSize)} comparable prices</a>. Equipment and condition can explain differences.</p>
+    <p>Based on <a href="#peers">{formatNumber(context.sampleSize)} comparable prices</a></p>
   </div>;
 }
 
@@ -389,11 +395,4 @@ function formatCount(value: number | null) {
 
 function formatUnit(value: number | null, unit: string) {
   return value === null ? null : `${formatNumber(value)} ${unit}`;
-}
-
-function statusTone(availability: string) {
-  if (availability === "sold") {
-    return "warning";
-  }
-  return "default";
 }

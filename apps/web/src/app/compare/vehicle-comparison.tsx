@@ -3,9 +3,14 @@ import { CarPhoto } from "../car-photo";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { PublicListingDetailResponse } from "@/lib/api";
+import { priceDifference, priceTone } from "@/lib/price-position";
 import { compareHref } from "@/lib/saved-views";
 import { ContinueComparison, ShareLink } from "../saved-workspace";
 import { formatCurrency, formatListingPrice, formatDate, formatKm, labelAvailability } from "@/lib/format";
+
+function listedPrice({ listing }: PublicListingDetailResponse) {
+  return listing.askingPriceEur ?? listing.observedSoldPriceEur;
+}
 
 export function VehicleComparison({ cars }: { cars: PublicListingDetailResponse[] }) {
   const params = useSearchParams();
@@ -46,7 +51,7 @@ export function VehicleComparison({ cars }: { cars: PublicListingDetailResponse[
     ["Comparable median", (car) => `${formatCurrency(car.marketContext.medianPriceEur)} (${car.marketContext.sampleSize} prices${car.marketContext.sampleSize < 5 ? ", small sample" : ""})`],
   ];
   const visibleRows = rows.filter(([, value]) => !differences || new Set(cars.map(value)).size > 1);
-  return <section className="section" id="car-comparison"><div className="comparison-controls"><label><input type="checkbox" checked={differences} disabled={cars.length < 2} onChange={(e) => updateView({ differences: e.target.checked })} /> Show differences only</label>
+  return <section className="pane" id="car-comparison"><div className="comparison-controls"><label><input type="checkbox" checked={differences} disabled={cars.length < 2} onChange={(e) => updateView({ differences: e.target.checked })} /> Show differences only</label>
     <label>Reference car <select value={reference} onChange={(e) => updateView({ reference: e.target.value })}>{cars.map((car) => <option key={car.listing.listingId} value={car.listing.listingId}>{car.listing.make} {car.listing.model} {car.listing.yearModel} · {formatListingPrice(car.listing.askingPriceEur ?? car.listing.observedSoldPriceEur)}</option>)}</select></label>
     <ContinueComparison cars={cars.map((car) => ({ id: car.listing.listingId, title: `${car.listing.make} ${car.listing.model} ${car.listing.yearModel ?? ""}`.trim().slice(0, 200) }))} />
     <ShareLink href={href} /></div>
@@ -61,11 +66,14 @@ export function VehicleComparison({ cars }: { cars: PublicListingDetailResponse[
         <Link className="comparison-remove" aria-label={`Remove ${car.listing.make} ${car.listing.model} ${car.listing.yearModel} from this comparison`}
           href={`${compareHref(ids.filter((id) => id !== car.listing.listingId), { reference, differences })}${cars.length > 1 ? "#car-comparison" : ""}`}>Remove</Link>
       </th>)}</tr></thead>
-    <tbody>{visibleRows.map(([label, value]) => <tr key={label}><th scope="row">{label}</th>{cars.map((car) => <td key={car.listing.listingId}>{value(car)}</td>)}</tr>)}
+    <tbody>{visibleRows.map(([label, value]) => <tr key={label} className={cars.length > 1 && new Set(cars.map(value)).size === 1 ? "same" : undefined}><th scope="row">{label}</th>{cars.map((car) => <td key={car.listing.listingId}>
+      {label === "Difference from reference" && car.listing.availability === baseline.listing.availability
+        ? <span {...priceTone(priceDifference(listedPrice(car), listedPrice(baseline)))}>{value(car)}</span>
+        : value(car)}
+    </td>)}</tr>)}
       {visibleRows.length === 0 && <tr><td colSpan={cars.length + 1}><p>No recorded differences in these fields. Missing details may still differ.</p><button className="secondary-button" onClick={() => updateView({ differences: false })}>Show all details</button></td></tr>}
     </tbody></table></div>
     <EquipmentComparison cars={cars} differences={differences} showAll={() => updateView({ differences: false })} />
-    <p className="muted">Each car has its own comparable listings. Removing a car keeps it saved.</p>
   </section>;
 }
 

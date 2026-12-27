@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { ResearchResponse } from "@/lib/api";
-import { formatCompactNumber, formatCurrency, formatKm, formatNumber } from "@/lib/format";
+import { formatCompactNumber, formatCurrency, formatKm } from "@/lib/format";
 import { Icon } from "../ui-icon";
+import { priceDifference, priceTone, similarPriceLookup } from "@/lib/price-position";
 import { researchListingHref } from "@/lib/research-navigation";
 import type { WebSearchParams } from "@/lib/url-filter-navigation";
 
-export function PriceMileagePlot({ data, params = {} }: { data: Pick<ResearchResponse, "points" | "summary">; params?: WebSearchParams }) {
+export function PriceMileagePlot({ data, params = {} }: { data: Pick<ResearchResponse, "points" | "summary" | "yearMileage">; params?: WebSearchParams }) {
   const [expanded, setExpanded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = data.points.find((point) => point.listingId === selectedId);
@@ -15,6 +16,8 @@ export function PriceMileagePlot({ data, params = {} }: { data: Pick<ResearchRes
   const maxKm = axisEnd(Math.max(1, ...data.points.map((point) => point.mileage)));
   const maxPrice = axisEnd(Math.max(1, ...data.points.map((point) => point.price)));
   if (!data.points.length) return <p>No listings with both mileage and price.</p>;
+  // One model: color each car against its own year and mileage band.
+  const similarPrice = similarPriceLookup(data.yearMileage, params);
   function navigate(event: KeyboardEvent<SVGCircleElement>, index: number) {
     let next = index;
     switch (event.key) {
@@ -46,8 +49,7 @@ export function PriceMileagePlot({ data, params = {} }: { data: Pick<ResearchRes
     if (closest) setSelectedId(closest.listingId);
   }
 
-  return <><p className="muted">{points.length} of {formatNumber(data.summary.count)} priced listings · Tap a point or use arrow keys.</p>
-    <div className="scatter-frame"><svg className="research-scatter" role="radiogroup" aria-label="Price versus mileage, ordered by mileage" onClick={selectNearest}>
+  return <><div className="scatter-frame"><svg className="research-scatter" role="radiogroup" aria-label="Price versus mileage, ordered by mileage" onClick={selectNearest}>
       {[0, 0.25, 0.5, 0.75, 1].map((fraction) => <g key={fraction} aria-hidden="true">
         <line x1="0" x2="100%" y1={`${100 - fraction * 100}%`} y2={`${100 - fraction * 100}%`} stroke="var(--public-chart-grid)" />
         <text x="-8" y={`${100 - fraction * 100}%`} dy="4" textAnchor="end">{formatCompactNumber(Math.round(maxPrice * fraction))} €</text>
@@ -56,16 +58,17 @@ export function PriceMileagePlot({ data, params = {} }: { data: Pick<ResearchRes
       <text x="50%" y="100%" dy="42" textAnchor="middle" aria-hidden="true">Mileage (km)</text>
       {points.map((point, index) => {
         const checked = selected?.listingId === point.listingId;
-        return <circle key={point.listingId} cx={`${point.mileage / maxKm * 100}%`} cy={`${100 - point.price / maxPrice * 100}%`}
-          r={checked ? 6 : 4} role="radio" tabIndex={checked || (!selected && index === 0) ? 0 : -1} aria-checked={checked}
+        const difference = similarPrice ? priceDifference(point.price, similarPrice(point.year, point.mileage)) : null;
+        return <circle key={point.listingId} {...priceTone(difference)} cx={`${point.mileage / maxKm * 100}%`} cy={`${100 - point.price / maxPrice * 100}%`}
+          r={checked ? 7 : 4} role="radio" tabIndex={checked || (!selected && index === 0) ? 0 : -1} aria-checked={checked}
           aria-label={`${formatCurrency(point.price)}, ${formatKm(point.mileage)}, model year ${point.year ?? "unknown"}`}
           onKeyDown={(event) => navigate(event, index)} onClick={(event) => { event.stopPropagation(); setSelectedId(point.listingId); }}>
           <title>{`${formatCurrency(point.price)} · ${formatKm(point.mileage)} · ${point.year ?? "Year unknown"}`}</title>
         </circle>;
       })}
     </svg></div>
-    {selected && <p className="research-note" role="status">Recorded in this view: <strong>{formatCurrency(selected.price)}</strong> · {formatKm(selected.mileage)} · model year {selected.year ?? "unknown"}. <Link className="external-link" href={researchListingHref(selected.listingId, params)} target="_blank">Open latest listing details<Icon name="external" /></Link></p>}
-    <details className="disclosure" onToggle={e => setExpanded(e.currentTarget.open)}><summary>Exact sampled points</summary>{expanded && <div className="table-scroll"><table className="data-table"><thead><tr><th scope="col">Model year</th><th scope="col">Mileage</th><th scope="col">Price</th><th scope="col">Inspect</th></tr></thead><tbody>{data.points.map((point) => <tr key={point.listingId}><td>{point.year ?? "Unknown"}</td><td>{formatKm(point.mileage)}</td><td>{formatCurrency(point.price)}</td><td><button className="secondary-button" aria-pressed={selectedId === point.listingId} onClick={() => setSelectedId(point.listingId)}>Select point</button></td></tr>)}</tbody></table></div>}</details>
+    {selected && <p className="research-note" role="status"><strong>{formatCurrency(selected.price)}</strong> · {formatKm(selected.mileage)} · {selected.year ?? "Year unknown"} <Link className="external-link" href={researchListingHref(selected.listingId, params)} target="_blank">Open listing<Icon name="external" /></Link></p>}
+    <details className="disclosure" onToggle={e => setExpanded(e.currentTarget.open)}><summary>{points.length < data.summary.count ? `Sample of ${points.length} listings` : `${points.length} listings`}</summary>{expanded && <div className="table-scroll"><table className="data-table"><thead><tr><th scope="col">Model year</th><th scope="col">Mileage</th><th scope="col">Price</th><th scope="col">Inspect</th></tr></thead><tbody>{data.points.map((point) => <tr key={point.listingId}><td>{point.year ?? "Unknown"}</td><td>{formatKm(point.mileage)}</td><td>{formatCurrency(point.price)}</td><td><button className="secondary-button" aria-pressed={selectedId === point.listingId} onClick={() => setSelectedId(point.listingId)}>Select point</button></td></tr>)}</tbody></table></div>}</details>
   </>;
 }
 

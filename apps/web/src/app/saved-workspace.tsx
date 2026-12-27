@@ -124,10 +124,10 @@ export function SavedWorkspace() {
   const pathname = usePathname();
   const params = useSearchParams();
   const returnTo = `${pathname}${params.size ? `?${params}` : ""}#saved-workspace`;
-  return <section className="saved-workspace" id="saved-workspace" tabIndex={-1}><h2>Saved in this browser</h2>
-
-    {saved.cars.length > 0 && <div className="saved-selection">
-      <div><h3>Comparison selection · {saved.cars.length} / 4</h3>
+  return <section className="saved-workspace" id="saved-workspace" tabIndex={-1}><h2 className="sr-only">Saved in this browser</h2>
+    {saved.cars.length > 0 && <div className="saved-selection pane">
+      <div className="pane-head"><h3>Comparison selection</h3><span className="pane-meta">{saved.cars.length} / 4</span></div>
+      <div>
         <ul className="saved-comparison-list">{saved.cars.map((car) => <li key={car.id}>
           <Link href={`/listings/${car.id}?returnTo=${encodeURIComponent(returnTo)}`}>{car.title}</Link>
           <button className="secondary-button" aria-label={`Remove ${car.title} from comparison`} onClick={() => save({ ...saved, cars: saved.cars.filter((item) => item.id !== car.id) })}>Remove</button>
@@ -138,7 +138,7 @@ export function SavedWorkspace() {
         : <Link className="button-link" href={compareHref(saved.cars.map((car) => car.id))}>Open comparison</Link>}
     </div>}
     <SavedCars cars={saved.shortlist} returnTo={returnTo} />
-    <div className={saved.searches.length ? "saved-views" : "saved-views saved-empty"}><h3>Saved views · {saved.searches.length} / 12</h3>
+    <div className={saved.searches.length ? "pane saved-views" : "pane saved-views saved-empty"}><div className="pane-head"><h3>Saved views</h3><span className="pane-meta">{saved.searches.length} / 12</span></div>
       {saved.searches.length ? <ul>{saved.searches.map((search) => <li key={search.href}><Link href={search.href}>{search.title}</Link> <button className="secondary-button" aria-label={`Remove saved view ${search.title}`} onClick={() => save({ ...saved, searches: saved.searches.filter((item) => item.href !== search.href) })}>Remove</button></li>)}</ul> : <><p>Choose Save view on Research or Listings to keep its filters and dates.</p><Link className="button-link secondary-button" href="/analyze">Research prices</Link></>}
     </div>
 
@@ -172,15 +172,14 @@ function SavedCars({ cars, returnTo }: { cars: SavedState["shortlist"]; returnTo
   const pending = !current || current.attempt !== attempt;
   function refresh() { setAttempt((value) => value + 1); }
 
-  return <div className={cars.length ? "saved-cars" : "saved-cars saved-empty"}>
-    <div className="saved-section-heading"><h3>Saved cars · {cars.length} / {MAX_SAVED_CARS}</h3>
+  return <div className={cars.length ? "pane saved-cars" : "pane saved-cars saved-empty"}>
+    <div className="pane-head"><h3>Saved cars</h3><span className="pane-meta">{cars.length} / {MAX_SAVED_CARS}</span>
       {cars.length > 0 && <div className="heading-actions">
         {current && !current.error && <button className="secondary-button" disabled={pending} onClick={refresh}>Refresh evidence</button>}
         <Link className="button-link secondary-button" href="/listings">Find cars</Link>
       </div>}
     </div>
     {!cars.length ? <><p>Choose Save car on a listing to keep it here.</p><Link className="button-link secondary-button" href="/listings">Find cars</Link></> : <>
-      <p className="muted">Actual sale prices are unknown.</p>
       <div role="status">{pending ? <p>{current?.items.length ? "Refreshing latest evidence… Previously loaded observations remain visible." : "Loading latest evidence…"}</p>
         : current.error ? <p>{current.items.length ? "Refresh failed. Showing previously loaded observations." : "Latest evidence could not be loaded. Your saved cars are still here."} <button className="secondary-button" onClick={refresh}>Retry</button></p> : null}</div>
       <ul className="saved-car-list">{cars.map((car) => {

@@ -58,7 +58,7 @@ describe("research history journey", () => {
     expect(container.querySelectorAll(".period-links tbody tr")[1].textContent).toContain("No prices");
     expect(container.querySelectorAll(".period-links tbody tr")).toHaveLength(3);
     expect(container.querySelector(".price-keys")?.textContent).toContain("+10%");
-    expect(container.textContent).toContain("Sale prices are unknown");
+    expect(container.querySelector('.price-keys .sold a[href="/methodology#sold"]')).not.toBeNull();
   });
 
   it("separates first sold detections from the archive and identifies the starting collection", async () => {
@@ -134,9 +134,8 @@ describe("research history journey", () => {
     expect(comparedRequest.get("from")).toBe("2026-10-01");
   });
 
-  it("keeps latest listing links in scope and flags small samples and unconfirmed coverage", async () => {
-    api.research.mockResolvedValueOnce({ ...research, mode: "current",
-      coverage: { ...research.coverage, completeness: "unknown" } });
+  it("keeps latest listing links in scope and flags small samples", async () => {
+    api.research.mockResolvedValueOnce({ ...research, mode: "current" });
     api.series.mockResolvedValueOnce({ appliedFilters: { availability: "current", interval: "week" },
       marketOverTime: [{ ...point("2026-09-07", 10000), askingPriceSampleSize: 2 }, point("2026-09-14", 12000)] });
     const container = document.createElement("div");
@@ -145,7 +144,6 @@ describe("research history journey", () => {
     expect(new URL(browse.href).searchParams.get("make")).toBe("Toyota");
     expect(new URL(browse.href).searchParams.has("page")).toBe(false);
     expect(container.textContent).toContain("fewer than five prices");
-    expect(container.textContent).toContain("only part of the market");
   });
 
   it("keeps the working group visible when the other has no price history", async () => {

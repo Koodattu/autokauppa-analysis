@@ -11,6 +11,7 @@ const paths = {
   filters: "M3 6h5m4 0h9M3 17h9m4 0h5M8 3v6h4V3zm4 11v6h4v-6z",
   link: "M10 6l2-2a5.7 5.7 0 0 1 8 8l-3 3m-3 3-2 2a5.7 5.7 0 1 1-8-8l3-3m1 7 8-8",
   down: "m6 9 6 6 6-6",
+  up: "m6 15 6-6 6 6",
   back: "m15 6-6 6 6 6",
   next: "m9 6 6 6-6 6",
   external: "M7 17 17 7M9 7h8v8",

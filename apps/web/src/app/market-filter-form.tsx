@@ -265,75 +265,27 @@ export function MarketFilterForm({
               {numberField("priceMin", "Min €")}
               {numberField("priceMax", "Max €")}
             </div>
-            {numberField("mileageMax", "Max km")}
+            <div className="field-pair">
+              {numberField("mileageMin", "Min km")}
+              {numberField("mileageMax", "Max km")}
+            </div>
             <input type="hidden" name="sort" value={single(params.sort) || "firstSeenDesc"} />
           </>
         ) : (
           availability
         )}
-        <div className="form-actions">
-          <button type="submit" disabled={isPending}>
-            <Icon name={variant === "analytics" ? "chart" : "search"} />
-            {isPending ? "Updating…" : variant === "analytics" ? "Research prices" : "Show listings"}
-          </button>
-          <button
-            type="button"
-            className="secondary-button"
-            aria-expanded={expanded}
-            aria-controls={formId + "-extra"}
-            onClick={() => setExpanded(!expanded)}
-          >
-            <Icon name="filters" />
-            More filters{hiddenFilters.length ? ` (${hiddenFilters.length})` : ""}
-          </button>
-        </div>
       </div>
-      <div role="status" className={modelsError ? "filter-error" : "sr-only"}>
-        {modelsError || modelStatus}
-        {modelsError && (
-          <button type="button" onClick={() => void selectMake(selectedMake)}>
-            Retry
-          </button>
-        )}
-      </div>
-      {formError && (
-        <p className="filter-error" id={formId + "-validation"} role="alert">
-          {formError}
-        </p>
-      )}
-      {selectedCount > 0 && (
-        <div className="applied-filters">
-          {hiddenFilters.map((label) => (
-            <span key={label}>{label}</span>
-          ))}
-          <Link
-            className="filter-reset"
-            href={resetHref}
-            onClick={
-              rememberSearch
-                ? (event) => {
-                    event.preventDefault();
-                    window.history.replaceState({ ...window.history.state, marketSearch: undefined }, "");
-                    window.dispatchEvent(new Event("market-reset"));
-                  }
-                : undefined
-            }
-          >
-            Reset {selectedCount} {selectedCount === 1 ? "filter" : "filters"}
-          </Link>
-        </div>
-      )}
-      <div id={formId + "-extra"} className="extra-fields" hidden={!expanded}>
+      <div id={formId + "-extra"} className={expanded ? "extra-fields" : "extra-fields collapsed"}>
         {variant === "listings" ? (
           availability
         ) : (
           <>
             {numberField("priceMin", "Min €")}
             {numberField("priceMax", "Max €")}
+            {numberField("mileageMin", "Min km")}
+            {numberField("mileageMax", "Max km")}
           </>
         )}
-        {numberField("mileageMin", "Min km")}
-        {variant === "analytics" && numberField("mileageMax", "Max km")}
         {(
           [
             ["fuelType", "Fuel", options.fuelTypes],
@@ -379,6 +331,59 @@ export function MarketFilterForm({
           </>
         )}
       </div>
+      <div role="status" className={modelsError ? "filter-error" : "sr-only"}>
+        {modelsError || modelStatus}
+        {modelsError && (
+          <button type="button" onClick={() => void selectMake(selectedMake)}>
+            Retry
+          </button>
+        )}
+      </div>
+      {formError && (
+        <p className="filter-error" id={formId + "-validation"} role="alert">
+          {formError}
+        </p>
+      )}
+      {hiddenFilters.length > 0 && (
+        <div className="applied-filters">
+          {hiddenFilters.map((label) => (
+            <span key={label}>{label}</span>
+          ))}
+        </div>
+      )}
+      <div className="form-actions">
+        <button type="submit" disabled={isPending}>
+          <Icon name={variant === "analytics" ? "chart" : "search"} />
+          {isPending ? "Updating…" : variant === "analytics" ? "Research prices" : "Show listings"}
+        </button>
+        <button
+          type="button"
+          className="secondary-button"
+          aria-expanded={expanded}
+          aria-controls={formId + "-extra"}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <Icon name="filters" />
+          More filters{hiddenFilters.length ? ` (${hiddenFilters.length})` : ""}
+        </button>
+        {selectedCount > 0 && (
+          <Link
+            className="filter-reset"
+            href={resetHref}
+            onClick={
+              rememberSearch
+                ? (event) => {
+                    event.preventDefault();
+                    window.history.replaceState({ ...window.history.state, marketSearch: undefined }, "");
+                    window.dispatchEvent(new Event("market-reset"));
+                  }
+                : undefined
+            }
+          >
+            Reset {selectedCount} {selectedCount === 1 ? "filter" : "filters"}
+          </Link>
+        )}
+      </div>
     </form>
   );
 }
@@ -394,7 +399,7 @@ function FilterField({ label, children }: { label: string; children: React.React
 
 const PRIMARY_FILTERS: Record<MarketFilterFormProps["variant"], string[]> = {
   analytics: ["make", "model", "modelYear", "modelYearFrom", "modelYearTo", "availability"],
-  listings: ["make", "model", "modelYear", "modelYearFrom", "modelYearTo", "priceMin", "priceMax", "mileageMax", "sort"],
+  listings: ["make", "model", "modelYear", "modelYearFrom", "modelYearTo", "priceMin", "priceMax", "mileageMin", "mileageMax", "sort"],
 };
 const DEFAULT_FILTERS: Record<string, string> = { availability: "current", interval: "month" };
 

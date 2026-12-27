@@ -55,7 +55,13 @@ export function SiteHeader({ active }: { active?: (typeof destinations)[number][
           </Link>
         ) : (
           <>
-            <Link className="tool-link" href="/lookup" aria-current={active === "lookup" ? "page" : undefined}>
+            {active !== "lookup" && (
+              <form className="header-lookup" action="/lookup" role="search" aria-label="Check a listing’s price">
+                <input name="listing" required maxLength={300} aria-label="Nettiauto link or listing ID" placeholder="Paste a Nettiauto link or ID" />
+                <button type="submit">Check price</button>
+              </form>
+            )}
+            <Link className={active === "lookup" ? "tool-link" : "tool-link lookup-link"} href="/lookup" aria-current={active === "lookup" ? "page" : undefined}>
               <Icon name="search" />
               Check a listing
             </Link>

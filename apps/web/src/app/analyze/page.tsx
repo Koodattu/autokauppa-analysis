@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getFilterMetadata, getPriceResearch, getAnalyticsTimeSeries, ApiError } from "@/lib/server-api";
-import { listingSearchUrlFilter } from "@nettiauto/schemas";
+import { listingSearchUrlFilter, type ListingSearchQuery } from "@nettiauto/schemas";
 import {
   cloneComparisonHref,
   comparisonParams,
@@ -15,7 +15,8 @@ import { SaveSearch } from "../saved-workspace";
 import { ResearchHistory } from "./research-history";
 import { ResearchSummary, ResearchExploration, ResearchEvidence } from "./research-results";
 import type { ResearchResponse } from "@/lib/api";
-import { formatCurrency, formatNumber } from "@/lib/format";
+import { gaugeScale } from "@/lib/price-position";
+import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import { RetryButton } from "../retry-button";
 
 export default async function AnalysisPage({ searchParams }: { searchParams: Promise<PageSearchParams> }) {
@@ -31,7 +32,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
     return (
       <main className="shell public-shell">
         <SiteHeader active="analyze" />
-        <section className="panel">
+        <section className="panel page-error">
           <h1>Check the research filters</h1>
           <p>
             Use valid dates and ranges. Each observation window can span up to two years; compare separate windows for
@@ -66,7 +67,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
     return (
       <main className="shell public-shell">
         <SiteHeader active="analyze" />
-        <section className="panel">
+        <section className="panel page-error">
           <h1>Research is temporarily unavailable</h1>
           <p>Your filters are kept in the address. Try again shortly.</p>
           <RetryButton />
@@ -75,129 +76,127 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
     );
   }
   const [filters, research, series, compared, compareFilters, comparedSeries] = data;
-  const { make, model, modelYear, modelYearFrom, modelYearTo } = primary.query;
-  const years = modelYear || (modelYearFrom || modelYearTo ? [modelYearFrom ?? "…", modelYearTo ?? "…"].join("–") : "");
-  const title = [make, model, years].filter(Boolean).join(" ") || "All cars";
-  const sameVehicleFilters =
-    comparison?.ok &&
-    [
-      "make",
-      "model",
-      "modelYear",
-      "modelYearFrom",
-      "modelYearTo",
-      "mileageMin",
-      "mileageMax",
-      "fuelType",
-      "transmission",
-      "bodyType",
-      "sellerType",
-      "availability",
-      "priceMin",
-      "priceMax",
-      "activity",
-    ].every(
-      (key) =>
-        primary.query[key as keyof typeof primary.query] === comparison.query[key as keyof typeof comparison.query],
-    );
-  const highestPrice = Math.max(research.summary.p75 ?? 0, compared?.summary.p75 ?? 0);
+  const title = groupTitle(primary.query);
+  const scale = gaugeScale([research.summary, ...(compared ? [compared.summary] : [])]);
   const clearComparison = Object.fromEntries(Object.entries(params).filter(([key]) => !key.startsWith("compar")));
+  const compareParams = compared ? comparisonParams(params) : {};
+  const editors = compared && comparison?.ok && compareFilters;
   return (
     <main className="shell public-shell">
       <SiteHeader active="analyze" />
-      <section className="page-heading">
-        <h1>{title}</h1>
-        <div className="heading-actions research-links">
-          {research.mode === "current" && (
-            <Link
-              className="button-link secondary-button"
-              href={`/listings?${formatPageFilters({ ...primary.query, page: 1 })}`}
-            >
-              Browse listings
-            </Link>
+      <div className="workbench">
+        <aside className={editors ? "rail comparing" : "rail"} aria-label="Filters">
+          {editors ? (
+            <>
+              <section className="pane">
+                <div className="pane-head"><h2>Primary group</h2></div>
+                <MarketFilterForm
+                  key={query}
+                  action="/analyze"
+                  variant="analytics"
+                  filters={filters}
+                  params={params}
+                  resultAnchor="primary-research"
+                />
+              </section>
+              <section className="pane">
+                <div className="pane-head"><h2>Comparison group</h2></div>
+                <MarketFilterForm
+                  key={listingSearchUrlFilter.format(comparison.query).toString()}
+                  action="/analyze"
+                  variant="analytics"
+                  filters={compareFilters}
+                  params={compareParams}
+                  comparisonBase={new URLSearchParams(
+                    Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+                  ).toString()}
+                  resultAnchor="comparison-research"
+                />
+              </section>
+            </>
+          ) : (
+            <section className="pane">
+              <div className="pane-head"><h2>Filters</h2></div>
+              <MarketFilterForm key={query} action="/analyze" variant="analytics" filters={filters} params={params} />
+            </section>
           )}
-          {!compared && (
-            <Link className="button-link secondary-button" href={`${cloneComparisonHref(params)}#comparison-research`}>
-              Compare cars or dates
-            </Link>
-          )}
-          <SaveSearch href={researchHref(params, { page: primary.query.page })} title={`${title} price research`} />
-        </div>
-      </section>
-      {!compared && (
-        <MarketFilterForm key={query} action="/analyze" variant="analytics" filters={filters} params={params} />
-      )}
-      <div className={compared ? "period-comparison" : ""}>
-        <ResearchSummary
-          data={research}
-          params={params}
-          id="primary-research"
-          highestPrice={highestPrice}
-          title={compared ? "Primary group" : research.mode === "current" ? "Latest listings" : "Selected period"}
-        >
-          {compared && (
-            <div className="research-editor" key={query}>
-              <MarketFilterForm
-                action="/analyze"
-                variant="analytics"
-                filters={filters}
-                params={params}
-                resultAnchor="primary-research"
-              />
+        </aside>
+        <div className="content">
+          <div className="page-heading">
+            <h1>{title}</h1>
+            <p>
+              {formatNumber(research.coverage.sampleSize)} {research.coverage.sampleSize === 1 ? "listing" : "listings"}
+              {research.mode === "historical" && research.observedTo &&
+                `, observed ${formatDate(research.observedFrom)}–${formatDate(research.observedTo)}`}
+            </p>
+            <div className="heading-actions research-links">
+              {research.mode === "current" && (
+                <Link
+                  className="button-link secondary-button"
+                  href={`/listings?${formatPageFilters({ ...primary.query, page: 1 })}`}
+                >
+                  Browse listings
+                </Link>
+              )}
+              {!compared && (
+                <Link className="button-link secondary-button" href={`${cloneComparisonHref(params)}#comparison-research`}>
+                  Compare cars or dates
+                </Link>
+              )}
+              <SaveSearch href={researchHref(params, { page: primary.query.page })} title={`${title} price research`} />
             </div>
-          )}
-        </ResearchSummary>
-        {compared && comparison?.ok && compareFilters && (
-          <ResearchSummary
-            data={compared}
-            params={comparisonParams(params)}
-            id="comparison-research"
-            highestPrice={highestPrice}
-            title="Comparison group"
-          >
-            <div className="research-editor" key={listingSearchUrlFilter.format(comparison.query).toString()}>
-              <MarketFilterForm
-                action="/analyze"
-                variant="analytics"
-                filters={compareFilters}
-                params={comparisonParams(params)}
-                comparisonBase={new URLSearchParams(
-                  Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
-                ).toString()}
-                resultAnchor="comparison-research"
-              />
-            </div>
-          </ResearchSummary>
-        )}
-      </div>
-      {compared && (
-        <section className="section comparison-section">
-          <GroupDifference primary={research.summary} comparison={compared.summary} />
-          <small>
-            {sameVehicleFilters ? "Same filters" : "Different filters"} · The cars in each group can differ.
-          </small>
-          <div className="heading-actions">
-            <Link href={swapResearchHref(params)}>Swap groups</Link>
-            <Link href={researchHref(clearComparison, { page: primary.query.page })}>Remove comparison</Link>
-            <a href="#comparison-evidence">Comparison listings</a>
           </div>
-        </section>
-      )}
-      <ResearchHistory primary={series} comparison={comparedSeries} params={params} />
-      {(primary.query.priceMin !== undefined || primary.query.priceMax !== undefined) && (
-        <p className="research-note">
-          A price filter changes the reference distribution.{" "}
-          <Link href={researchHref(params, { priceMin: undefined, priceMax: undefined })}>
-            Study this group without a price limit
-          </Link>
-          .
-        </p>
-      )}
-      <ResearchExploration data={research} params={params} comparing={Boolean(compared)} />
-      <ResearchEvidence data={research} params={params} />
-      {compared && <ResearchEvidence data={compared} params={params} comparison />}
+          <div className="summaries">
+            <ResearchSummary
+              data={research}
+              params={params}
+              id="primary-research"
+              scale={scale}
+              title={compared ? "Primary group" : undefined}
+              scope={title}
+            />
+            {compared && comparison?.ok && (
+              <ResearchSummary
+                data={compared}
+                params={compareParams}
+                id="comparison-research"
+                scale={scale}
+                title="Comparison group"
+                scope={groupTitle(comparison.query)}
+              />
+            )}
+          </div>
+          {compared && (
+            <section className="pane comparison-section" aria-label="Difference between the groups">
+              <GroupDifference primary={research.summary} comparison={compared.summary} />
+              <div className="heading-actions">
+                <Link href={swapResearchHref(params)}>Swap groups</Link>
+                <Link href={researchHref(clearComparison, { page: primary.query.page })}>Remove comparison</Link>
+                <a href="#comparison-evidence">Comparison listings</a>
+              </div>
+            </section>
+          )}
+          {(primary.query.priceMin !== undefined || primary.query.priceMax !== undefined) && (
+            <p className="research-note">
+              The price limit narrows these figures.{" "}
+              <Link href={researchHref(params, { priceMin: undefined, priceMax: undefined })}>Remove the price limit</Link>
+            </p>
+          )}
+          <div className="panes">
+            <ResearchHistory primary={series} comparison={comparedSeries} params={params} />
+            {research.summary.count > 0 && <ResearchExploration data={research} params={params} comparing={Boolean(compared)} />}
+          </div>
+          {(compared || research.coverage.sampleSize > 0) && <ResearchEvidence data={research} params={params} />}
+          {compared && <ResearchEvidence data={compared} params={params} comparison />}
+        </div>
+      </div>
     </main>
   );
+}
+
+function groupTitle({ make, model, modelYear, modelYearFrom, modelYearTo }: ListingSearchQuery) {
+  const years = modelYear || (modelYearFrom || modelYearTo ? [modelYearFrom ?? "…", modelYearTo ?? "…"].join("–") : "");
+  return [make, model, years].filter(Boolean).join(" ") || "All cars";
 }
 
 type Summary = ResearchResponse["summary"];

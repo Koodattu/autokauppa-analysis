@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CarTable } from "../car-table";
+import { CarTable, SIMILAR_TITLE } from "../car-table";
 import { redirect } from "next/navigation";
 import { SaveSearch } from "../saved-workspace";
 import { RetryButton } from "../retry-button";
@@ -7,12 +7,14 @@ import {
   ApiError,
   getFilterMetadata,
   getListings,
+  getPriceResearch,
   type FilterMetadata,
   type ListingSearchResponse,
 } from "@/lib/server-api";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import type { ResearchResponse } from "@/lib/api";
+import { formatNumber } from "@/lib/format";
+import { similarPriceLookup } from "@/lib/price-position";
 import { MarketFilterForm, type PageSearchParams } from "../market-filter-form";
-import { MarketCoverage } from "../market-coverage";
 import { SiteHeader } from "../site-header";
 import { ResultSort } from "../result-sort";
 import {
@@ -31,68 +33,73 @@ export default async function ListingsPage({ searchParams }: PageProps) {
   if (!navigation) {
     return <ListingsError error={new ApiError("Invalid Listing View", 400)} />;
   }
-  const result = await loadListingsData(navigation);
+  const result = await loadListingsData(navigation, params);
 
   if (!result.ok) {
     return <ListingsError error={result.error} />;
   }
 
-  const { filters, listings } = result.data;
+  const { filters, listings, similar } = result.data;
   const vehicle = [singleSearchParam(params.make), singleSearchParam(params.model)].filter(Boolean).join(" ");
   if (listings.pagination.page > listings.pagination.totalPages) {
     redirect(navigation.pageHref(listings.pagination.totalPages));
   }
+  const similarPrice = similar && similarPriceLookup(similar.yearMileage, { make: params.make, model: params.model });
+  const pageHref = navigation.pageHref(listings.pagination.page);
 
   return (
     <main className="shell public-shell">
       <SiteHeader active="listings" />
-      <section className="page-heading">
-        <h1>{vehicle ? `${vehicle} listings` : "Listings"}</h1>
-        <div className="heading-actions">
-          <Link className="button-link secondary-button" href={navigation.analyticsHref}>
-            Price history
-          </Link>
-          <SaveSearch href={navigation.pageHref(listings.pagination.page)} title={vehicle || "Car search"} />
-        </div>
-      </section>
-
-      <MarketFilterForm key={navigation.queryString} action="/listings" filters={filters} params={params} variant="listings" />
-
-      <section id="listing-results" className="section results" aria-label="Listings">
-        <div className="results-heading">
-          <div>
-            <h2>{formatNumber(listings.pagination.totalItems)} {listings.pagination.totalItems === 1 ? "listing" : "listings"}</h2>
-            <p>Observed through {formatDateTime(listings.coverage.lastRelevantCrawlAt)}</p>
-          </div>
-          <ResultSort href={navigation.pageHref(listings.pagination.page)} />
-        </div>
-        <MarketCoverage coverage={listings.coverage} />
-        {params.availability !== "current" && <p className="muted">Sold listings show the advertised price. The sale price is unknown.</p>}
-        {listings.items.length === 0 ? (
-          <div className="empty-state">
-            <h2>No matching listings</h2>
-            <p>Widen the year, price, or mileage range.</p>
-            <div className="empty-actions">
-              <Link className="button-link" href={`/listings?sort=${encodeURIComponent(singleSearchParam(params.sort))}#listing-results`}>
-                Reset filters
-              </Link>
+      <div className="workbench">
+        <aside className="rail" aria-label="Filters">
+          <section className="pane">
+            <div className="pane-head"><h2>Filters</h2></div>
+            <MarketFilterForm key={navigation.queryString} action="/listings" filters={filters} params={params} variant="listings" />
+          </section>
+        </aside>
+        <div className="content">
+          <div className="page-heading">
+            <h1>{vehicle ? `${vehicle} listings` : "Listings"}</h1>
+            <p>{formatNumber(listings.pagination.totalItems)} {listings.pagination.totalItems === 1 ? "listing" : "listings"}</p>
+            <div className="heading-actions">
+              <ResultSort href={pageHref} />
               <Link className="button-link secondary-button" href={navigation.analyticsHref}>
                 Price history
               </Link>
+              <SaveSearch href={pageHref} title={vehicle || "Car search"} />
             </div>
           </div>
-        ) : (
-          <CarTable
-            cars={listings.items}
-            hrefFor={(id) => navigation.detailHref(id, true)}
-            label="Matching listings"
-            mixedPrices={params.availability === "all"}
-            rowTargets
-          />
-        )}
-      </section>
-
-      <Pagination listings={listings} navigation={navigation} />
+          <section id="listing-results" className="pane results" aria-label="Listings">
+            {listings.items.length === 0 ? (
+              <div className="empty-state">
+                <h2>No matching listings</h2>
+                <p>Widen the year, price, or mileage range.</p>
+                <div className="empty-actions">
+                  <Link className="button-link" href={`/listings?sort=${encodeURIComponent(singleSearchParam(params.sort))}#listing-results`}>
+                    Reset filters
+                  </Link>
+                  <Link className="button-link secondary-button" href={navigation.analyticsHref}>
+                    Price history
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="table-scroll" role="region" aria-label="Listing table" tabIndex={0}>
+                <CarTable
+                  cars={listings.items}
+                  hrefFor={(id) => navigation.detailHref(id, true)}
+                  label="Matching listings"
+                  mixedPrices={params.availability === "all"}
+                  rowTargets
+                  reference={similarPrice && { label: "vs similar", title: SIMILAR_TITLE, priceFor: (car) => similarPrice(car.yearModel, car.mileageKm) }}
+                  sorting={{ href: pageHref, param: "sort", anchor: "listing-results" }}
+                />
+              </div>
+            )}
+          </section>
+          <Pagination listings={listings} navigation={navigation} />
+        </div>
+      </div>
     </main>
   );
 }
@@ -131,8 +138,8 @@ function Pagination({
   );
 }
 
-async function loadListingsData(navigation: ListingNavigation): Promise<
-  | { ok: true; data: { filters: FilterMetadata; listings: ListingSearchResponse } }
+async function loadListingsData(navigation: ListingNavigation, params: PageSearchParams): Promise<
+  | { ok: true; data: { filters: FilterMetadata; listings: ListingSearchResponse; similar: ResearchResponse | null } }
   | { ok: false; error: unknown }
 > {
   try {
@@ -140,11 +147,19 @@ async function loadListingsData(navigation: ListingNavigation): Promise<
     const filterQuery = navigation.filterMetadataQueryString
       ? `?${navigation.filterMetadataQueryString}`
       : "";
-    const [filters, listings] = await Promise.all([
+    const make = singleSearchParam(params.make);
+    const model = singleSearchParam(params.model);
+    const [filters, listings, similar] = await Promise.all([
       getFilterMetadata(filterQuery),
       getListings(query),
+      // Prices of the whole model, so a price or year filter does not change what "similar" means.
+      // The listings stay usable without this column.
+      make && model
+        ? getPriceResearch(`?${new URLSearchParams({ make, model, availability: singleSearchParam(params.availability) })}`)
+            .catch((error: unknown) => { if (error instanceof ApiError) return null; throw error; })
+        : null,
     ]);
-    return { ok: true, data: { filters, listings } };
+    return { ok: true, data: { filters, listings, similar } };
   } catch (error) {
     return { ok: false, error };
   }

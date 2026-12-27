@@ -8,13 +8,17 @@ import {
   getFilterMetadata,
   ApiError,
 } from "@/lib/server-api";
-import { formatCurrency, formatDate, formatNumber, formatPriceBand } from "@/lib/format";
+import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
 import { SiteHeader } from "./site-header";
 import { HomeSearch } from "./home-search";
-import { ListingLookupForm } from "./listing-lookup-form";
+import { FeatureTable } from "./analyze/feature-table";
 import { ResearchHistory } from "./analyze/research-history";
+import { YearMileage } from "./analyze/year-mileage";
 import type { PageSearchParams } from "./market-filter-form";
 import { GaugeMark, PriceGauge } from "./price-gauge";
+import { gaugeScale, priceDifference } from "@/lib/price-position";
+import { PriceBands } from "./price-bands";
+import { PriceDelta } from "./price-delta";
 import { RetryButton } from "./retry-button";
 
 export default async function Home({ searchParams }: { searchParams: Promise<PageSearchParams> }) {
@@ -37,7 +41,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
     return (
       <main className="shell public-shell">
         <SiteHeader active="overview" />
-        <section className="panel">
+        <section className="panel page-error">
           <h1>Market data is temporarily unavailable</h1>
           <p>Try again shortly.</p>
           <RetryButton />
@@ -46,139 +50,119 @@ export default async function Home({ searchParams }: { searchParams: Promise<Pag
     );
   }
   const [overview, research, filters] = data;
-  const peak = Math.max(1, ...research.priceBands.map(({ count }) => count));
-  const highestModelPrice = Math.max(1, ...research.models.map((model) => model.p75 ?? 0));
+  const modelScale = gaugeScale(research.models);
+  const scope = { availability: "current" };
   return (
     <main className="shell public-shell">
       <SiteHeader active="overview" />
-      <section className="page-heading">
-        <h1>Used car prices in Finland</h1>
-        <p>Last seen {formatDate(overview.updatedAt)}</p>
-      </section>
-      <div className="panel home-tasks">
-        <section>
-          <h2>Find prices by model</h2>
-          <HomeSearch filters={filters} />
-        </section>
-        <section>
-          <h2>Check a listing’s price</h2>
-          <ListingLookupForm secondary />
-        </section>
-      </div>
-      <div className="market-pulse">
-        <Suspense
-          fallback={
-            <div className="price-loading" role="status">
-              Loading price history…
-            </div>
-          }
-        >
-          <MarketHistory />
-        </Suspense>
-        <aside className="market-facts" aria-label="Market overview">
-          <h2>Current listings</h2>
-          <dl>
-            <div className="lead-fact">
-              <dt><GaugeMark of="median" />Median asking price</dt>
+      <div className="workbench">
+        <aside className="rail" aria-label="Search">
+          <section className="pane">
+            <div className="pane-head"><h2>Find prices</h2></div>
+            <HomeSearch filters={filters} />
+          </section>
+        </aside>
+        <div className="content">
+          <div className="page-heading">
+            <h1>Used car prices in Finland</h1>
+            <p>Updated {formatDate(overview.updatedAt)}</p>
+          </div>
+          <dl className="kpis" aria-label="Market overview">
+            <div className="sticker">
+              <dt>Median asking</dt>
               <dd><Link href="/analyze?availability=current">{formatCurrency(overview.median)}</Link></dd>
-              <dd><PriceGauge p25={overview.p25} median={overview.median} p75={overview.p75} to={(overview.p75 ?? 0) * 1.25} /></dd>
             </div>
-            <div>
+            <div className="kpi-spread">
               <dt><GaugeMark of="range" />Middle 50%</dt>
               <dd>{formatCurrency(overview.p25)}–{formatCurrency(overview.p75)}</dd>
+              <PriceGauge p25={overview.p25} median={overview.median} p75={overview.p75} {...gaugeScale([overview])} />
             </div>
             <div>
               <dt>Cars for sale</dt>
               <dd><Link href="/listings">{formatNumber(overview.current)}</Link></dd>
             </div>
-          </dl>
-          <h3>Last 7 days</h3>
-          <dl>
             <div>
-              <dt>Price cuts</dt>
-              <dd><Link href="/listings?availability=current&sort=priceReductionDesc&activity=priceReduced">{formatNumber(overview.reduced)}</Link></dd>
-            </div>
-            <div>
-              <dt>First seen</dt>
+              <dt>First seen, 7 days</dt>
               <dd><Link href="/listings?availability=current&sort=firstSeenDesc&activity=firstObserved">{formatNumber(overview.firstObserved)}</Link></dd>
             </div>
-          </dl>
-          <h3>Since {formatDate(overview.historyFrom)}</h3>
-          <dl>
             <div>
-              <dt>Marked sold</dt>
+              <dt>Price cuts, 7 days</dt>
+              <dd><Link href="/listings?availability=current&sort=priceReductionDesc&activity=priceReduced">{formatNumber(overview.reduced)}</Link></dd>
+            </div>
+            <div className="kpi-sold">
+              <dt>Marked sold since {formatDate(overview.historyFrom)}</dt>
               <dd><Link href="/listings?availability=sold">{formatNumber(overview.archived)}</Link></dd>
             </div>
           </dl>
-          <small>Coverage may be incomplete.</small>
-        </aside>
-      </div>
-      <div className="market-breakdown">
-        <section className="section">
-          <h2>Most listed models</h2>
-          <p>Current asking prices</p>
-          {research.models.length ? (
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Model</th>
-                  <th scope="col" className="number">Prices</th>
-                  <th scope="col" className="number"><GaugeMark of="median" />Median</th>
-                  <th scope="col" className="spread"><GaugeMark of="range" />Middle 50%</th>
-                </tr>
-              </thead>
-              <tbody>
-                {research.models.map((model) => (
-                  <tr key={`${model.make}-${model.model}`}>
-                    <td>
-                      <Link
-                        prefetch={false}
-                        href={`/analyze?${new URLSearchParams({ make: model.make, model: model.model, availability: "all" })}`}
-                      >
-                        {model.make} {model.model}
-                      </Link>
-                    </td>
-                    <td className="number">
-                      {formatNumber(model.count)}
-                      {model.count < 5 && <small>Small sample</small>}
-                    </td>
-                    <td className="number"><strong>{formatCurrency(model.median)}</strong></td>
-                    <td className="spread">
-                      <PriceGauge
-                        p25={model.p25}
-                        median={model.median}
-                        p75={model.p75}
-                        to={highestModelPrice}
-                        label={`${formatCurrency(model.p25)} to ${formatCurrency(model.p75)}`}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p>No models with recorded prices.</p>
-          )}
-        </section>
-        <section className="section">
-          <h2>Browse by budget</h2>
-          <p>{formatNumber(research.summary.count)} current listings with an asking price</p>
-          <div className="distribution-bars">
-            {research.priceBands.map((band) => (
-              <Link
-                prefetch={false}
-                key={band.from}
-                href={`/listings?availability=current&priceMin=${band.from}${band.to === null ? "" : `&priceMax=${band.to - 1}`}`}
-              >
-                <span>{formatPriceBand(band.from, band.to)}</span>
-                <span className="distribution-track">
-                  <span style={{ width: `${(band.count / peak) * 100}%` }} />
-                </span>
-                <strong>{formatNumber(band.count)}</strong>
-              </Link>
-            ))}
+          <div className="panes market-panes">
+            <Suspense
+              fallback={
+                <div className="pane trend price-loading" role="status">
+                  Loading price history…
+                </div>
+              }
+            >
+              <MarketHistory />
+            </Suspense>
+            <section className="pane price-spread">
+              <div className="pane-head"><h2>Browse by budget</h2></div>
+              <PriceBands
+                bands={research.priceBands}
+                median={research.summary.median}
+                hrefFor={(priceMin, priceMax) =>
+                  `/listings?availability=current&priceMin=${priceMin}${priceMax === undefined ? "" : `&priceMax=${priceMax}`}`}
+              />
+            </section>
+            <section className="pane market-models">
+              <div className="pane-head"><h2>Most listed models</h2><span className="pane-meta">Asking prices</span></div>
+              {research.models.length ? (
+                <div className="table-scroll" role="region" aria-label="Most listed models" tabIndex={0}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Model</th>
+                        <th scope="col" className="number">Listings</th>
+                        <th scope="col" className="number"><GaugeMark of="median" />Median</th>
+                        <th scope="col" className="number">vs all</th>
+                        <th scope="col" className="spread"><GaugeMark of="range" />Middle 50%</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {research.models.map((model) => (
+                        <tr key={`${model.make}-${model.model}`} className={model.count < 5 ? "sparse" : undefined}>
+                          <td>
+                            <Link
+                              prefetch={false}
+                              href={`/analyze?${new URLSearchParams({ make: model.make, model: model.model, availability: "all" })}`}
+                            >
+                              {model.make} {model.model}
+                            </Link>
+                          </td>
+                          <td className="number">{formatNumber(model.count)}</td>
+                          <td className="number"><strong>{formatCurrency(model.median)}</strong></td>
+                          <td className="number"><PriceDelta value={priceDifference(model.median, research.summary.median)} /></td>
+                          <td className="spread">
+                            <PriceGauge
+                              p25={model.p25}
+                              median={model.median}
+                              p75={model.p75}
+                              {...modelScale}
+                              label={`${formatCurrency(model.p25)} to ${formatCurrency(model.p75)}`}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p>No models with recorded prices.</p>
+              )}
+            </section>
+            <YearMileage rows={research.yearMileage} params={scope} median={research.summary.median} />
+            <FeatureTable data={research} params={scope} />
           </div>
-        </section>
+        </div>
       </div>
     </main>
   );
@@ -191,8 +175,8 @@ async function MarketHistory() {
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     return (
-      <section className="trend">
-        <h2>Price history unavailable</h2>
+      <section className="pane trend">
+        <div className="pane-head"><h2>Price history unavailable</h2></div>
         <RetryButton />
       </section>
     );

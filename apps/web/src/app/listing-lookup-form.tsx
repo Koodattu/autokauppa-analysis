@@ -1,4 +1,4 @@
-export function ListingLookupForm({ value = "", invalid = false, secondary = false }: { value?: string; invalid?: boolean; secondary?: boolean }) {
+export function ListingLookupForm({ value = "", invalid = false }: { value?: string; invalid?: boolean }) {
   return <form className="lookup-form" action="/lookup">
     <label>
       <span>Nettiauto link or listing ID</span>
@@ -6,6 +6,6 @@ export function ListingLookupForm({ value = "", invalid = false, secondary = fal
         aria-invalid={invalid || undefined} aria-describedby={invalid ? "lookup-guidance" : undefined}
         placeholder="https://www.nettiauto.com/…" />
     </label>
-    <button type="submit" className={secondary ? "secondary-button" : undefined}>Check price</button>
+    <button type="submit">Check price</button>
   </form>;
 }

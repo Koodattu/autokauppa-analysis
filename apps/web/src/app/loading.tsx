@@ -5,11 +5,13 @@ export default function Loading() {
     <main className="shell public-shell" aria-busy="true" aria-label="Loading page">
       <SiteHeader />
       <span className="sr-only" role="status">Loading page</span>
-      <div className="page-heading">
-        <div className="skeleton-block skeleton-title" />
+      <div className="workbench">
+        <div className="skeleton-block skeleton-filter" />
+        <div className="content">
+          <div className="skeleton-block skeleton-title" />
+          <div className="skeleton-block skeleton-content" />
+        </div>
       </div>
-      <div className="skeleton-block skeleton-filter" />
-      <div className="skeleton-block skeleton-content" />
     </main>
   );
 }

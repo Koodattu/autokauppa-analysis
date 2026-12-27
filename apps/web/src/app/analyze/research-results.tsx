@@ -1,149 +1,100 @@
-import { CarTable } from "../car-table";
+import { CarTable, SIMILAR_TITLE } from "../car-table";
 import { YearMileage } from "./year-mileage";
+import { FeatureTable } from "./feature-table";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import type { ResearchResponse } from "@/lib/api";
-import {
-  formatCurrency,
-  formatPriceBand,
-  formatDate,
-  formatDateTime,
-  formatKm,
-  formatNumber,
-} from "@/lib/format";
+import { formatCurrency, formatDate, formatKm, formatNumber } from "@/lib/format";
 import { comparisonParams, researchHref, researchListingHref } from "@/lib/research-navigation";
 import { selectedFilterLabels } from "@/lib/market-scope";
+import { gaugeScale, similarPriceLookup } from "@/lib/price-position";
 import { singleSearchParam, type WebSearchParams } from "@/lib/url-filter-navigation";
 import { PriceMileagePlot } from "./research-scatter";
 import { researchEvidenceCsv } from "@/lib/research-export";
 import { GaugeMark, PriceGauge } from "../price-gauge";
+import { PriceBands } from "../price-bands";
 import { ResultSort } from "../result-sort";
 
 export function ResearchSummary({
   data,
   title,
+  scope,
   params,
-  children,
   id,
-  highestPrice = data.summary.p75 ?? 0,
+  scale = gaugeScale([data.summary]),
 }: {
   data: ResearchResponse;
-  title: string;
+  title?: string;
+  /** The cars in this group, named only when two groups are compared. */
+  scope?: string;
   params: WebSearchParams;
-  children?: ReactNode;
   id: string;
-  /** Compared groups pass the higher 75th percentile, so both gauges share one scale. */
-  highestPrice?: number;
+  /** Compared groups pass one scale for both gauges. */
+  scale?: { from: number; to: number };
 }) {
+  const { summary, coverage } = data;
   const basis =
-    data.coverage.includesSold || singleSearchParam(params.availability) === "sold"
-      ? data.coverage.includesCurrent
-        ? "Median listing price"
-        : "Median shown on sold ads"
-      : "Median asking price";
+    coverage.includesSold || singleSearchParam(params.availability) === "sold"
+      ? coverage.includesCurrent
+        ? "Median price"
+        : "Median on sold listings"
+      : "Median asking";
   const prices = (n = 0) =>
     formatNumber(n) + (n === 1 ? " price" : " prices") + (n > 0 && n < 5 ? " · small sample" : "");
-  const split = params.availability === "all" && data.summary.askingCount !== undefined;
-  const date = data.mode === "historical" ? formatDate(data.observedTo) : formatDateTime(data.observedTo);
+  const split = params.availability === "all" && summary.askingCount !== undefined;
+  const missing = data.mode === "historical" && !data.observedTo;
   return (
-    <section className="section research-summary" id={id} tabIndex={-1} aria-label={title || "Selected prices"}>
-      {title && <h2>{title}</h2>}
-      {children}
-      {data.mode === "historical" && !data.observedTo ? (
+    <section className="research-summary" id={id} tabIndex={-1} aria-label={title || "Selected prices"}>
+      {title && <h2>{title}{scope && <span>{scope}</span>}</h2>}
+      {missing ? (
         <p className="research-note">
           No complete observations in this period. Available collection history: {formatDate(data.historyFrom)}–
           {formatDate(data.historyTo)}. Earlier prices are not estimated.
         </p>
       ) : (
-        <dl className="figures">
-          {split ? (
-            <>
-              <div>
-                <dt>Median asking</dt>
-                <dd>{formatCurrency(data.summary.askingMedian ?? null)}</dd>
-                <small>{prices(data.summary.askingCount)}</small>
-              </div>
-              <div>
-                <dt>Median on sold listings</dt>
-                <dd>{formatCurrency(data.summary.soldMedian ?? null)}</dd>
-                <small>{prices(data.summary.soldCount)}</small>
-              </div>
-            </>
-          ) : (
-            <div>
-              <dt><GaugeMark of="median" />{basis}</dt>
-              <dd>{formatCurrency(data.summary.median)}</dd>
+        <dl className="kpis">
+          <div className="sticker">
+            <dt>{split ? "Median asking" : basis}</dt>
+            <dd>{formatCurrency(split ? summary.askingMedian ?? null : summary.median)}</dd>
+            <small>{prices(split ? summary.askingCount : summary.count)}</small>
+          </div>
+          {split && (
+            <div className="kpi-sold">
+              <dt>Median on sold listings</dt>
+              <dd>{formatCurrency(summary.soldMedian ?? null)}</dd>
+              <small>{prices(summary.soldCount)}</small>
             </div>
           )}
-          <div>
-            <dt><GaugeMark of="range" />{split ? "Middle 50% · combined" : "Middle 50%"}</dt>
+          <div className="kpi-spread">
+            <dt><GaugeMark of="range" />Middle 50%{split && ", asking and sold"}</dt>
             <dd>
-              {data.summary.p25 === null || data.summary.p75 === null
+              {summary.p25 === null || summary.p75 === null
                 ? "–"
-                : `${formatCurrency(data.summary.p25)}–${formatCurrency(data.summary.p75)}`}
+                : `${formatCurrency(summary.p25)}–${formatCurrency(summary.p75)}`}
             </dd>
-            {data.summary.p75 !== null && (
-              <dd>
-                <PriceGauge p25={data.summary.p25} median={data.summary.median} p75={data.summary.p75} to={highestPrice * 1.25} />
-              </dd>
-            )}
-            {split && data.summary.median !== null && (
-              <small><GaugeMark of="median" />Combined median {formatCurrency(data.summary.median)}</small>
+            {summary.p75 !== null && (
+              <PriceGauge p25={summary.p25} median={summary.median} p75={summary.p75} {...scale} />
             )}
           </div>
-          {!split && (
-            <div>
-              <dt>Priced listings</dt>
-              <dd>{formatNumber(data.summary.count)}</dd>
-            </div>
-          )}
           <div>
             <dt>Median mileage</dt>
-            <dd>{formatKm(data.summary.medianMileage)}</dd>
+            <dd>{formatKm(summary.medianMileage)}</dd>
           </div>
           <div>
-            <dt>Median model year</dt>
-            <dd>{data.summary.medianYear ?? "–"}</dd>
+            <dt>Median year</dt>
+            <dd>{summary.medianYear ?? "–"}</dd>
           </div>
         </dl>
       )}
-      {data.summary.count < 5 && (data.mode === "current" || data.observedTo) && (
+      {summary.count < 5 && !missing && (
         <p className="research-note">
-          {data.summary.count
+          {summary.count
             ? "Very few comparable prices. Use the individual listings as evidence."
             : "No priced listings match these filters. Change cars or dates."}
         </p>
       )}
-      {split && data.coverage.includesCurrent && data.coverage.includesSold && (
-        <p className="scope-note">Breakdowns combine asking prices and prices on sold listings.</p>
-      )}
-      {data.coverage.completeness === "unknown" && data.mode === "current" && (
-        <p className="scope-note">Latest observations may cover only part of the market.</p>
-      )}
-
-      {data.coverage.completeness === "partial" && (
+      {coverage.completeness === "partial" && !missing && (
         <p className="research-note">Only part of the requested availability was observed in this period.</p>
       )}
-      <details className="disclosure">
-        <summary>
-          {data.mode === "historical" ? "Collections through" : "Last observed"} {date} · Coverage
-        </summary>
-        {data.mode === "historical" && data.observedFrom && (
-          <p>
-            Collections from {formatDate(data.observedFrom)} to {formatDate(data.observedTo)}
-          </p>
-        )}
-        <p>
-          {formatNumber(data.coverage.sampleSize)} matching listings. Mileage {formatNumber(data.fields.mileage)} · Year{" "}
-          {formatNumber(data.fields.year)} · Fuel {formatNumber(data.fields.fuel)} · Transmission{" "}
-          {formatNumber(data.fields.transmission)} · Body {formatNumber(data.fields.body)}.
-        </p>
-        <p>
-          Missing features can make filtered samples unrepresentative. Prices are listing evidence, not transaction
-          prices. Historical values use stored snapshots; older records may include later enrichment. Model year is not
-          a verified manufacture date.
-        </p>
-      </details>
     </section>
   );
 }
@@ -157,82 +108,32 @@ export function ResearchExploration({
   params: WebSearchParams;
   comparing?: boolean;
 }) {
-  const maxBand = Math.max(1, ...data.priceBands.map((band) => band.count));
-  const priceFloor = Number(singleSearchParam(params.priceMin));
-  const priceCeiling = Number(singleSearchParam(params.priceMax) || Infinity);
-  const groups = [
-    ["Fuel", "fuelType", data.fuels],
-    ["Transmission", "transmission", data.transmissions],
-    ["Body style", "bodyType", data.bodies],
-  ] as const;
-  // One shared scale lets every feature be compared with the others.
-  const highest = Math.max(1, ...groups.flatMap(([, , rows]) => rows.map((row) => row.p75 ?? 0)));
+  const heading = comparing ? "h3" : "h2";
+  const Heading = heading;
   return (
-    <section className="analysis-chapter" id="research-exploration">
-      <h2>{comparing ? "Price factors for the primary group" : "What shapes the price?"}</h2>
+    <section className="exploration" id="research-exploration" aria-label="Price breakdown">
       {comparing && (
-        <p className="research-scope">
-          {selectedFilterLabels(params, "analytics").join(" · ")}
-          {data.mode === "current" &&
-            (data.observedTo ? ` · Last observed ${formatDate(data.observedTo)}` : " · Latest stored listings")}
-        </p>
-      )}
-
-      <div className="two-columns">
-        <section className="section">
-          <h3>Price distribution</h3>
-          <div className="distribution-bars">
-            {data.priceBands.map((band) => {
-              const from = Math.max(band.from, priceFloor);
-              const to = Math.min(band.to ?? Infinity, priceCeiling + 1);
-              const priceMax = Number.isFinite(to) ? to - 1 : undefined;
-              return (
-                <Link key={band.from} href={researchHref(params, { priceMin: from, priceMax })}>
-                  <span>{formatPriceBand(from, Number.isFinite(to) ? to : null)}</span>
-                  <span className="distribution-track">
-                    <span style={{ width: `${(band.count / maxBand) * 100}%` }} />
-                  </span>
-                  <strong>{formatNumber(band.count)}</strong>
-                </Link>
-              );
-            })}
-            {!data.priceBands.length && <p>No priced listings in this scope.</p>}
-          </div>
-        </section>
-        <section className="section">
-          <h3>Price versus mileage</h3>
-          <PriceMileagePlot data={{ points: data.points, summary: data.summary }} params={params} />
-        </section>
-      </div>
-      <section className="section feature-prices">
-        <h3><GaugeMark of="median" />Median and <GaugeMark of="range" />middle 50% by feature</h3>
-        <div>
-          {groups.map(([title, key, rows]) => (
-            <section key={key}>
-              <h4>{title}</h4>
-              <ul>
-                {rows.map((row) => (
-                  <li key={row.label}>
-                    <Link href={researchHref(params, { [key]: row.label })}>{row.label}</Link>
-                    <PriceGauge p25={row.p25} median={row.median} p75={row.p75} to={highest} />
-                    <strong>{formatCurrency(row.median)}</strong>
-                    <small>
-                      {formatNumber(row.count)} {row.count === 1 ? "price" : "prices"}
-                      {row.count < 5 ? " · small sample" : ""} · Median {row.medianYear ?? "year unknown"},{" "}
-                      {formatKm(row.medianMileage)}
-                    </small>
-                    <small>
-                      {formatCurrency(row.p25)}–{formatCurrency(row.p75)}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-              {!rows.length && <p>No known {title.toLowerCase()} with prices in this scope.</p>}
-            </section>
-          ))}
+        <div className="exploration-heading">
+          <h2>Breakdown of the primary group</h2>
+          <p className="research-scope">{selectedFilterLabels(params, "analytics").join(" · ")}</p>
         </div>
+      )}
+      <section className="pane price-spread">
+        <div className="pane-head"><Heading>Price distribution</Heading></div>
+        <PriceBands
+          bands={data.priceBands}
+          median={data.summary.median}
+          priceMin={Number(singleSearchParam(params.priceMin))}
+          priceMax={Number(singleSearchParam(params.priceMax) || Infinity)}
+          hrefFor={(priceMin, priceMax) => researchHref(params, { priceMin, priceMax })}
+        />
       </section>
-      <YearMileage rows={data.yearMileage} params={params} />
+      <section className="pane price-mileage">
+        <div className="pane-head"><Heading>Price and mileage</Heading></div>
+        <PriceMileagePlot data={data} params={params} />
+      </section>
+      <YearMileage rows={data.yearMileage} params={params} median={data.summary.median} heading={heading} />
+      <FeatureTable data={data} params={params} heading={heading} />
     </section>
   );
 }
@@ -247,19 +148,18 @@ export function ResearchEvidence({
   comparison?: boolean;
 }) {
   const evidenceId = comparison ? "comparison-evidence" : "research-evidence";
+  const similarPrice = similarPriceLookup(data.yearMileage, comparison ? comparisonParams(params) : params);
   const href = researchHref(params, { page: data.evidencePage }, comparison);
   return (
-    <section className="section results" id={evidenceId} tabIndex={-1}>
-      <div className="results-heading">
-        <div>
-          <h2>{comparison ? "Comparison listings" : "Matching listings"}</h2>
-          {data.evidence.length > 0 && (
-            <p>
-              This page only: {formatNumber(data.evidence.length)} of {formatNumber(data.coverage.sampleSize)} matching
-              listings
-            </p>
-          )}
-        </div>
+    <section className="pane results" id={evidenceId} tabIndex={-1}>
+      <div className="pane-head">
+        <h2>{comparison ? "Comparison listings" : "Matching listings"}</h2>
+        {data.evidence.length > 0 && (
+          <span className="pane-meta">
+            This page only: {formatNumber(data.evidence.length)} of {formatNumber(data.coverage.sampleSize)} matching
+            listings
+          </span>
+        )}
         {data.coverage.sampleSize > 0 && (
           <div className="heading-actions">
             <ResultSort href={href} scope={comparison ? "comparison" : "primary"} />
@@ -289,6 +189,8 @@ export function ResearchEvidence({
             label={comparison ? "Comparison listings" : "Matching listings"}
             mixedPrices={data.coverage.includesCurrent && data.coverage.includesSold}
             historical={data.mode === "historical"}
+            reference={similarPrice && { label: "vs similar", title: SIMILAR_TITLE, priceFor: (car) => similarPrice(car.yearModel, car.mileageKm) }}
+            sorting={{ href, param: comparison ? "compareSort" : "sort", anchor: evidenceId }}
           />
         )}
       </div>
@@ -304,19 +206,21 @@ export function ResearchEvidence({
         ) : (
           <p>No listings recorded for these filters and dates.</p>
         ))}
-      <nav className="pagination" aria-label={comparison ? "Comparison evidence pages" : "Evidence pages"}>
-        {data.evidencePage > 1 && (
-          <Link href={`${researchHref(params, { page: data.evidencePage - 1 }, comparison)}#${evidenceId}`}>
-            Previous
-          </Link>
-        )}
-        <span>
-          Page {data.evidencePage} of {data.evidencePages}
-        </span>
-        {data.evidencePage < Math.min(data.evidencePages, 1000) && (
-          <Link href={`${researchHref(params, { page: data.evidencePage + 1 }, comparison)}#${evidenceId}`}>Next</Link>
-        )}
-      </nav>
+      {(data.evidencePages > 1 || data.evidencePage > 1) && (
+        <nav className="pagination" aria-label={comparison ? "Comparison evidence pages" : "Evidence pages"}>
+          {data.evidencePage > 1 && (
+            <Link href={`${researchHref(params, { page: data.evidencePage - 1 }, comparison)}#${evidenceId}`}>
+              Previous
+            </Link>
+          )}
+          <span>
+            Page {data.evidencePage} of {data.evidencePages}
+          </span>
+          {data.evidencePage < Math.min(data.evidencePages, 1000) && (
+            <Link href={`${researchHref(params, { page: data.evidencePage + 1 }, comparison)}#${evidenceId}`}>Next</Link>
+          )}
+        </nav>
+      )}
       {data.evidencePages > 1000 && (
         <p>
           Narrow the vehicle filters to inspect results beyond the first 25,000 listings. Summaries include the full
