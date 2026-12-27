@@ -39,6 +39,46 @@ Private:
 - Migration process.
 - Metrics or admin endpoints.
 
+## Website analytics
+
+Autokauppa maintainers use the private [traffic and performance dashboard](https://analytics.koodattu.dev/6/dashboards/16)
+to prioritize public sections by usage and loading speed. Compare complete weeks
+in Europe/Helsinki. [Overview](https://analytics.koodattu.dev/6/main) shows sessions
+and estimated daily visitors. IDs rotate at UTC midnight. Shared networks,
+opt-outs, blockers and bot filtering affect counts.
+
+A pageview means a visible page opened, including an unavailable result. The
+allowed paths are `/`, `/analyze`, `/listings`, `/listings/:id`, `/lookup`,
+`/compare` and `/methodology`. The detail path uses a literal placeholder.
+Each navigation to a different listing counts, including within the same
+section. Query-only changes and refocusing do not add views. Admin, privacy
+and unknown pages are excluded. Never send titles, listing IDs, pasted URLs,
+filters, referrers, saved selections or contact details. Initial document
+[performance](https://analytics.koodattu.dev/6/performance) includes available
+TTFB, FCP, LCP and INP in milliseconds and unitless CLS, once each before
+navigation. An absent sample is unknown.
+
+Collection defaults on at `https://autokauppa.koodattu.dev`. The
+[Website privacy](https://autokauppa.koodattu.dev/privacy) footer link lets
+visitors store a refusal locally. DNT, GPC and unavailable storage also stop
+measurement. Private Rybbit site 6 uses daily salting and bot filtering.
+IP storage, account linking, replay and automatic capture are off. The server
+uses browser and network data to estimate device and location. Ordinary events
+expire after 24 months, backups rotate after 30 days and qualifying monthly
+totals persist until site deletion.
+
+Caddy must supply a single trusted client address to the private web service.
+Only that address and the browser user agent accompany rebuilt events from
+`POST /visit`. To stop collection, set `WEBSITE_ANALYTICS=off` and rebuild and
+recreate web. The build switch covers static pages and the runtime check also
+blocks stale clients. No key is required.
+
+Run `bun run test apps/web/src/app/visit.test.ts` with mocked delivery.
+After rollout check one visit to Market and one to Listings. Expect two views,
+then no additional events when repeating with analytics off. Restore the
+browser preference and check stored categories and timings before interpreting
+trends.
+
 ## TLS
 
 Caddy should manage certificates automatically.

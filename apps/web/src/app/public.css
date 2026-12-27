@@ -497,6 +497,15 @@ h1 .make-logo { width: 36px; height: 36px; background: var(--panel); font-size: 
 .comparison-car-title .listing-thumbnail { width: min(100%, 240px); height: auto; margin-bottom: 8px; aspect-ratio: 1.5; }
 .comparison-remove { display: inline-flex; align-items: center; min-height: 32px; }
 
+/* Website privacy */
+.site-footer { text-align: center; color: var(--muted); font-size: 13px; }
+.site-footer a { display: inline-block; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+.website-privacy { max-width: 68ch; margin: 24px auto 0; font-size: 16px; line-height: 1.55; }
+.website-privacy h2 { margin-top: 24px; font-size: 18px; }
+.website-privacy p { margin: 12px 0; }
+.website-privacy .pane p:first-child { margin-top: 0; font-weight: 500; }
+.website-privacy .pane p:last-child { margin-bottom: 0; color: var(--muted); font-size: 14px; }
+
 /* Data guide */
 .methodology-content { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr)); gap: 12px; }
 .methodology-content p { max-width: 72ch; margin: 0 0 10px; line-height: 1.55; }

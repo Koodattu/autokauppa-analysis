@@ -22,10 +22,13 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      args:
+        WEBSITE_ANALYTICS: ${WEBSITE_ANALYTICS:-on}
     restart: unless-stopped
     environment:
       NODE_ENV: production
       INTERNAL_API_BASE_URL: http://api:3001
+      WEBSITE_ANALYTICS: ${WEBSITE_ANALYTICS:-on}
       NEXT_PUBLIC_API_BASE_PATH: /api
       SENTRY_DSN: ${SENTRY_DSN:-}
     depends_on:

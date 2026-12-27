@@ -5,6 +5,7 @@ import { APP_LOCALE } from "@/lib/format";
 import "./globals.css";
 import "./public.css";
 import { ComparisonTray } from "./saved-workspace";
+import { WebsiteVisits } from "./website-visits";
 
 const plex = IBM_Plex_Sans({ subsets: ["latin"], variable: "--font-plex" });
 
@@ -30,7 +31,12 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: `try{const t=localStorage.getItem('nettiauto-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}` }} />
       </head>
-      <body>{children}<Suspense fallback={null}><ComparisonTray /></Suspense></body>
+      <body>
+        {children}
+        <Suspense fallback={null}><ComparisonTray /></Suspense>
+        <footer className="site-footer"><a href="/privacy">Website privacy</a></footer>
+        {process.env.WEBSITE_ANALYTICS === "on" && <Suspense fallback={null}><WebsiteVisits /></Suspense>}
+      </body>
     </html>
   );
 }

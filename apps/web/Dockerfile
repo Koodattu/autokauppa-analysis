@@ -23,6 +23,7 @@ COPY apps/web/src apps/web/src
 COPY packages/schemas/src packages/schemas/src
 
 WORKDIR /app/apps/web
+ARG WEBSITE_ANALYTICS=off
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN --mount=type=cache,id=next-build-cache,target=/app/apps/web/.next/cache \
     bun run build
