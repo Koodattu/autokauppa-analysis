@@ -13,6 +13,7 @@ import {
   hasUsableNettiautoDetailEvidence,
   nettiautoAjaxRequestHeaders,
   nettiautoDetailRequestHeaders,
+  parseEngineSizeL,
   parseNettiautoDetailPage,
   parseNettiautoAjaxSearchResult,
   upgradeStoredNettiautoDetailToV4,
@@ -531,5 +532,14 @@ describe("Source Search Query scheduling", () => {
         now,
       ),
     ).toBe(false);
+  });
+});
+
+describe("parseEngineSizeL", () => {
+  it.each([
+    ["2,0 l, Diesel", 2], ["1,3 l, Hybridi (bensiini/sähkö)", 1.3], ["6.7 l, Diesel", 6.7], ["5 l, Bensiini", 5],
+    ["Sähkö", null], ["Diesel", null], ["0,0 l, Bensiini", null], ["1600 cm3, Bensiini", null], ["", null], [null, null],
+  ])("reads %j as %j", (label, litres) => {
+    expect(parseEngineSizeL(label)).toBe(litres);
   });
 });

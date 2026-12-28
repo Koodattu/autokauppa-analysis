@@ -339,6 +339,7 @@ model_source_label text null
 fuel_type_source_label text null
 transmission_source_label text null
 body_type_source_label text null
+engine_size_l numeric(4,1) null
 color_source_label text null
 seller_source_label text null
 seller_type_source_label text null

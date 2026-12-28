@@ -1,3 +1,4 @@
+import { formatEngineSize } from "./format";
 import { singleSearchParam as single, type WebSearchParams } from "./url-filter-navigation";
 
 export function selectedFilterLabels(params: WebSearchParams, variant: "analytics" | "listings") {
@@ -12,6 +13,8 @@ export function selectedFilterLabels(params: WebSearchParams, variant: "analytic
     ["Price to", currencyFilterLabel(single(params.priceMax))],
     ["Mileage from", distanceFilterLabel(single(params.mileageMin))],
     ["Mileage to", distanceFilterLabel(single(params.mileageMax))],
+    ["Engine from", engineFilterLabel(single(params.engineSizeMin))],
+    ["Engine to", engineFilterLabel(single(params.engineSizeMax))],
     ["Fuel type", single(params.fuelType)],
     ["Transmission", single(params.transmission)],
     ["Body style", single(params.bodyType)],
@@ -65,6 +68,10 @@ function sortLabel(value: string) {
 
 function currencyFilterLabel(value: string) {
   return value ? `${value} €` : "";
+}
+
+function engineFilterLabel(value: string) {
+  return Number(value) ? formatEngineSize(Number(value)) : value;
 }
 
 function distanceFilterLabel(value: string) {

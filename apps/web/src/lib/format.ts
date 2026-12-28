@@ -6,6 +6,7 @@ const compactNumberFormatter = new Intl.NumberFormat(APP_LOCALE, {
   notation: "compact",
   maximumFractionDigits: 1,
 });
+const engineSizeFormatter = new Intl.NumberFormat(APP_LOCALE, { minimumFractionDigits: 1 });
 const dateFormatter = new Intl.DateTimeFormat(APP_LOCALE, {
   dateStyle: "medium",
   timeZone: PUBLIC_TIME_ZONE,
@@ -48,6 +49,10 @@ export function formatPriceBand(from: number, toExclusive: number | null) {
 
 export function formatKm(value: number | null) {
   return value === null ? "–" : `${formatNumber(value)} km`;
+}
+
+export function formatEngineSize(litres: number) {
+  return `${engineSizeFormatter.format(litres)} l`;
 }
 
 export function formatDate(value: string | number | null) {

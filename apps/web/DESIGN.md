@@ -266,7 +266,7 @@ Components are dense, familiar, and precise. Their visual personality comes from
 - **Key figures:** One row across the page. The sticker leads, the sold median follows in its series color, then the middle 50% with its gauge, then plain figures. Medians are the default; the average is optional in charts.
 - **No filler:** No collection status, sample disclaimers or instructions on result pages. A price count beside a price is data and stays.
 - **Year and mileage map** (`year-mileage.tsx`): Median price for each model year and 25,000 km band, colored on the price scale. Cells with fewer than five prices are faded.
-- **Feature table** (`feature-table.tsx`): Fuel, transmission and body style in one table with the difference from the overall median.
+- **Feature table** (`feature-table.tsx`): Fuel, transmission and body style in one table with the difference from the overall median. One model also gets its engine sizes, smallest first.
 - **Car table** (`car-table.tsx`): Listings, research evidence and comparable cars share one table with one fact per column. A column nobody has data for is left out. A narrower table drops body style, transmission, location and last seen in that order, then becomes a list. Headings sort by price, year and mileage. Name the price type on a row only when asking and sold prices are mixed.
 - **"vs similar":** The price against the median for the same model year and mileage band, only for one model without a price limit and with at least five prices.
 - **Listing detail:** Photos, the price with its position, and the specifications share the first screen. Draw a history chart only when the price changed; otherwise say that it stayed the same.

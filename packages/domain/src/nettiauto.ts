@@ -965,6 +965,12 @@ function extractFuelTypeSourceLabel(engineSourceLabel: string | null) {
   return fuelType?.trim() || engineSourceLabel.trim() || null;
 }
 
+/** Litres from a label such as "2,0 l, Diesel". Electric cars have none. */
+export function parseEngineSizeL(engineSourceLabel: string | null) {
+  const litres = engineSourceLabel?.match(/^\s*(\d{1,2}(?:[.,]\d+)?)\s*l\b/i)?.[1] ?? null;
+  return parseBoundedDecimal(litres, 0.1, 30);
+}
+
 function parseYearModel(value: string | null) {
   const match = value?.match(/\b(19|20)\d{2}\b/);
   return match?.[0] ? Number(match[0]) : null;

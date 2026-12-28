@@ -648,6 +648,8 @@ function analyticsSnapshotCacheKey(query: ListingFiltersQuery) {
     fuelType: query.fuelType ?? null,
     transmission: query.transmission ?? null,
     bodyType: query.bodyType ?? null,
+    engineSizeMin: query.engineSizeMin ?? null,
+    engineSizeMax: query.engineSizeMax ?? null,
     activity: query.activity ?? null,
   });
 }

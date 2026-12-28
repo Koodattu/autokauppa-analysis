@@ -6,6 +6,7 @@ import { reopenSightingPage } from "./closed-sightings";
 import { compactNormalizedRows, readSnapshotNormalizedText, removeUnusedNormalizedPayload } from "./normalized-storage";
 import {
   NETTIAUTO_DETAIL_NORMALIZATION_SCHEMA_VERSION,
+  parseEngineSizeL,
   sha256,
   stableStringify,
 } from "./nettiauto";
@@ -1271,10 +1272,16 @@ async function persistListingCard(
 
   const snapshotRows = (await tx`
     with current_snapshot as (
-      select snapshot.id, snapshot.change_hash
+      select snapshot.*
       from listings current_listing
       join listing_snapshots snapshot on snapshot.id = current_listing.latest_snapshot_id
       where current_listing.id = ${listing.id}
+    ),
+    known_details as (
+      -- Search pages leave these out, so keep what the car's own page said.
+      select transmission_source_label, body_type_source_label, color_source_label, engine_size_l
+      from current_snapshot
+      where observed_at <= ${input.fetchedAt}
     ),
     inserted_snapshot as (
       insert into listing_snapshots (
@@ -1296,6 +1303,7 @@ async function persistListingCard(
         transmission_source_label,
         body_type_source_label,
         color_source_label,
+        engine_size_l,
         seller_source_label,
         seller_type_source_label,
         normalized_data,
@@ -1318,9 +1326,10 @@ async function persistListingCard(
         ${normalized.makeSourceLabel},
         ${normalized.modelSourceLabel},
         ${normalized.fuelTypeSourceLabel},
-        ${normalized.transmissionSourceLabel},
-        ${normalized.bodyTypeSourceLabel},
-        ${normalized.colorSourceLabel},
+        coalesce(${normalized.transmissionSourceLabel}, (select transmission_source_label from known_details)),
+        coalesce(${normalized.bodyTypeSourceLabel}, (select body_type_source_label from known_details)),
+        coalesce(${normalized.colorSourceLabel}, (select color_source_label from known_details)),
+        (select engine_size_l from known_details),
         ${normalized.sellerSourceLabel},
         ${normalized.sellerTypeSourceLabel},
         ${tx.json(jsonValue(normalized))},
@@ -1434,7 +1443,7 @@ async function updateListingFromDetailPage(
         listing_id, raw_listing_record_id, parser_version, observed_at, availability,
         source_status_label, asking_price_eur, observed_sold_price_eur, price_source_label,
         mileage_km, mileage_source_label, year_model, make_source_label, model_source_label,
-        fuel_type_source_label, transmission_source_label, body_type_source_label, color_source_label,
+        fuel_type_source_label, transmission_source_label, body_type_source_label, color_source_label, engine_size_l,
         seller_source_label, seller_type_source_label, source_updated_date, normalized_data, change_hash
       )
       select listing_id, ${input.rawListingRecordId}, ${input.parsedDetail.parserVersion}, ${input.fetchedAt}, availability,
@@ -1442,7 +1451,8 @@ async function updateListingFromDetailPage(
         coalesce(${detailData.mileageKm}, mileage_km), mileage_source_label, coalesce(${detailData.yearModel}, year_model),
         make_source_label, model_source_label, coalesce(${detailData.fuelTypeSourceLabel}, fuel_type_source_label),
         coalesce(${detailData.transmissionSourceLabel}, transmission_source_label), coalesce(${detailData.bodyTypeSourceLabel}, body_type_source_label),
-        coalesce(${detailData.colorSourceLabel}, color_source_label), seller_source_label, seller_type_source_label,
+        coalesce(${detailData.colorSourceLabel}, color_source_label),
+        coalesce(${parseEngineSizeL(detailData.engineSourceLabel)}, engine_size_l), seller_source_label, seller_type_source_label,
         coalesce(${sourceUpdatedDate}::date, source_updated_date),
         ${previousNormalized}::text::jsonb || jsonb_strip_nulls(${tx.json(detailPayload)}::jsonb),
         md5(change_hash || ${input.rawListingRecordId})
@@ -1563,6 +1573,7 @@ type DetailPromotionDecision =
         | "fuel_type_source_label"
         | "transmission_source_label"
         | "body_type_source_label"
+        | "engine_size_l"
         | "color_source_label";
       rationale: string;
     }
@@ -1636,8 +1647,9 @@ const NETTIAUTO_DETAIL_PROMOTION_POLICY: DetailPromotionPolicy = {
     rationale: "Established typed Listing View and Analysis Query dimension.",
   },
   engineSourceLabel: {
-    disposition: "snapshot_json",
-    rationale: "Useful normalized Source evidence without an established typed query need.",
+    disposition: "snapshot_json_and_typed_column",
+    typedColumn: "engine_size_l",
+    rationale: "Engine size is a Listing View and Analysis Query dimension; the label also names the fuel.",
   },
   fuelTypeSourceLabel: {
     disposition: "snapshot_json_and_typed_column",

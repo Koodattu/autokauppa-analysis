@@ -12,7 +12,7 @@ function evidence(): ResearchResponse {
     coverage: { lastRelevantCrawlAt: "2026-09-30", sampleSize: 40, includesCurrent: true, includesSold: false, dataSource: "search_result_data", completeness: "partial" },
     summary: { count: 38, median: 20000, p25: 18000, p75: 22000, medianMileage: null, medianYear: null },
     fields: { mileage: 0, year: 0, fuel: 0, transmission: 0, body: 0 },
-    priceBands: [], yearMileage: [], fuels: [], transmissions: [], bodies: [], models: [], points: [],
+    priceBands: [], yearMileage: [], fuels: [], transmissions: [], bodies: [], engines: [], models: [], points: [],
     evidencePage: 2, evidencePages: 2,
     evidence: [{ listingId: "00000000-0000-4000-8000-000000000001", sourceListingId: "9000000", make: 'Toyota, "Touring"', model: "Corolla", yearModel: 2020, availability: "active", askingPriceEur: 21000, observedSoldPriceEur: null, mileageKm: 80000, seller: "Not exported", sellerType: null, sourceUpdatedDate: null, lastSeenAt: "2026-09-28T09:00:00Z" }],
   };

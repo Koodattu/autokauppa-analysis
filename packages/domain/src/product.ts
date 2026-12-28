@@ -1058,6 +1058,7 @@ async function getMarketOverTime(sql: Sql, filters: ListingFiltersQuery): Promis
           snapshot.fuel_type_source_label,
           snapshot.transmission_source_label,
           snapshot.body_type_source_label,
+          snapshot.engine_size_l,
           listing.first_seen_at
         from listing_snapshots snapshot
         join listings listing on listing.id = snapshot.listing_id
@@ -1680,6 +1681,8 @@ export function buildFilterWhere(
     add(`${categorySql(column("transmission_source_label"), "transmission")} = ${categorySql("?", "transmission")}`, filters.transmission);
   }
   if (filters.bodyType) add(`${column("body_type_source_label")} = ?`, filters.bodyType);
+  if (filters.engineSizeMin !== undefined) add(`${column("engine_size_l")} >= ?`, filters.engineSizeMin);
+  if (filters.engineSizeMax !== undefined) add(`${column("engine_size_l")} <= ?`, filters.engineSizeMax);
   if (filters.activity) {
     const anchor = "(select max(last_seen_at) from listings where current_availability = 'active')";
     if (filters.activity === "firstObserved") conditions.push(`exists (select 1 from listings activity_listing
@@ -1767,6 +1770,8 @@ export function hasSnapshotFilters(filters: Partial<ListingFiltersQuery>) {
     filters.fuelType !== undefined ||
     filters.transmission !== undefined
     || filters.bodyType !== undefined
+    || filters.engineSizeMin !== undefined
+    || filters.engineSizeMax !== undefined
     || filters.activity !== undefined
   );
 }

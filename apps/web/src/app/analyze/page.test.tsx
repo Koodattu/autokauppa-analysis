@@ -27,7 +27,7 @@ const research: ResearchResponse = {
   coverage: { lastRelevantCrawlAt: "2026-09-30", sampleSize: 6, includesCurrent: true, includesSold: false, dataSource: "search_result_data", completeness: "complete" },
   summary: { count: 6, median: 20000, p25: 18000, p75: 22000, medianMileage: null, medianYear: null },
   fields: { mileage: 0, year: 0, fuel: 0, transmission: 0, body: 0 },
-  priceBands: [], yearMileage: [], fuels: [], transmissions: [], bodies: [], models: [], points: [],
+  priceBands: [], yearMileage: [], fuels: [], transmissions: [], bodies: [], engines: [], models: [], points: [],
   evidencePage: 1, evidencePages: 1, evidence: [],
 };
 

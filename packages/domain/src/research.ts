@@ -11,6 +11,7 @@ export async function findSourceListing(sql: Sql, sourceId: string) {
 }
 const fuel = categorySql("s.fuel_type_source_label", "fuel");
 const transmission = categorySql("s.transmission_source_label", "transmission");
+const engine = "s.engine_size_l::text";
 const stats = `count(*)::int as count,
   (percentile_cont(0.5) within group (order by price))::int as median,
   (percentile_cont(0.25) within group (order by price))::int as p25,
@@ -65,10 +66,10 @@ export async function getPriceResearch(sql: Sql, query: ListingSearchQuery) {
         s.id as snapshot_id,
         case when s.research_availability = 'active' then nullif(s.asking_price_eur, 0)
           when s.research_availability = 'sold' then nullif(s.observed_sold_price_eur, 0) end as price,
-        ${fuel} as fuel, ${transmission} as transmission
+        ${fuel} as fuel, ${transmission} as transmission, ${engine} as engine
       from snapshots s ${scope.whereSql}
     ), priced as (select listing_id, make_source_label, model_source_label, year_model,
-      research_availability, mileage_km, body_type_source_label, price, fuel, transmission from cohort where price > 0),
+      research_availability, mileage_km, body_type_source_label, price, fuel, transmission, engine from cohort where price > 0),
     band_width as (select greatest(1000, ceil(coalesce(percentile_cont(0.95) within group (order by price), 10000) / 10000) * 1000)::int as width from priced),
     bands as (select least(10, floor(price / width))::int as band, width, count(*)::int as count from priced cross join band_width group by band, width),
     evidence as (
@@ -112,7 +113,7 @@ export async function getPriceResearch(sql: Sql, query: ListingSearchQuery) {
         select year_model as year, (floor(mileage_km / 25000.0) * 25000)::int as "mileageFrom", ${stats}
         from priced where year_model is not null and mileage_km between 0 and 2000000 group by year_model, "mileageFrom"
       ) cells), '[]') as "yearMileage",
-      ${[['fuels', 'fuel'], ['transmissions', 'transmission'], ['bodies', 'body_type_source_label']].map(([key, col]) => `coalesce((select jsonb_agg(to_jsonb(groups) order by count desc, label) from (
+      ${[['fuels', 'fuel'], ['transmissions', 'transmission'], ['bodies', 'body_type_source_label'], ['engines', 'engine']].map(([key, col]) => `coalesce((select jsonb_agg(to_jsonb(groups) order by count desc, label) from (
         select ${col} as label, ${stats},
           (percentile_cont(0.5) within group (order by mileage_km) filter (where mileage_km between 0 and 2000000))::int as "medianMileage",
           (percentile_cont(0.5) within group (order by year_model))::int as "medianYear"

@@ -1,4 +1,5 @@
 export * from "./auth";
+export { fillDetailColumnsBatch } from "./detail-columns";
 export { inspectDetailBatch, packDetailBatch } from "./detail-blocks";
 export { moveSightingBatch } from "./closed-sightings";
 export * from "./listing-images";

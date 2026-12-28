@@ -28,11 +28,23 @@ describe("listing query schemas", () => {
     });
   });
 
+  it("keeps an engine size range between listings and research", () => {
+    const parsed = listingSearchUrlFilter.parse(new URLSearchParams("engineSizeMin=1.6&engineSizeMax=2.0"));
+    if (!parsed.ok) throw new Error("Expected valid filters");
+    expect(parsed.query).toMatchObject({ engineSizeMin: 1.6, engineSizeMax: 2 });
+    const analysis = listingSearchUrlFilter.toAnalysisQuery(parsed.query);
+    expect(analysisQueryUrlFilter.format(analysis).toString()).toBe("engineSizeMin=1.6&engineSizeMax=2");
+    expect(analysisQueryUrlFilter.toListingSearch(analysis)).toMatchObject({ engineSizeMin: 1.6, engineSizeMax: 2 });
+  });
+
   it("rejects reversed ranges and unreasonable public-query values", () => {
     expect(
       listingFiltersQuerySchema.safeParse({ priceMin: "20000", priceMax: "10000" }).success,
     ).toBe(false);
     expect(listingFiltersQuerySchema.safeParse({ mileageMax: "3000000" }).success).toBe(false);
+    expect(listingFiltersQuerySchema.safeParse({ priceMin: "1.5" }).success).toBe(false);
+    expect(listingFiltersQuerySchema.safeParse({ engineSizeMin: "2.0", engineSizeMax: "1.6" }).success).toBe(false);
+    expect(listingFiltersQuerySchema.safeParse({ engineSizeMin: "large" }).success).toBe(false);
     expect(listingFiltersQuerySchema.safeParse({ from: "2026-99-99" }).success).toBe(false);
     expect(
       listingFiltersQuerySchema.safeParse({ from: "2020-01-01", to: "2023-01-01" }).success,

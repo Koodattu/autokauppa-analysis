@@ -109,7 +109,13 @@ describeDatabase("ApiApp PostgreSQL scenarios", () => {
         ]) {
           expect((await get(path)).status, path).toBe(200);
         }
-        expect((await get("/analytics/research?make=Honda")).status).toBe(503);
+        for (const path of [
+          "/analytics/research?make=Honda",
+          "/analytics/research?interval=month&engineSizeMin=2",
+          "/analytics/time-series?interval=month&engineSizeMax=2",
+        ]) {
+          expect((await get(path)).status, path).toBe(503);
+        }
       });
       expect((await get("/analytics/research?make=Honda")).status).toBe(200);
     } finally {

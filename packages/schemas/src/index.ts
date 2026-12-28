@@ -42,7 +42,7 @@ const optionalTrimmed = (maxLength = 100) =>
     .transform((value) => (value === "" ? undefined : value))
     .optional();
 
-const optionalInteger = ({ min, max }: { min: number; max: number }) =>
+const optionalNumber = ({ min, max }: { min: number; max: number }, number = z.number()) =>
   z.preprocess(
     (value) => {
       if (value === undefined || value === "") {
@@ -58,10 +58,12 @@ const optionalInteger = ({ min, max }: { min: number; max: number }) =>
       }
 
       const parsed = Number(value);
-      return Number.isInteger(parsed) ? parsed : value;
+      return Number.isFinite(parsed) ? parsed : value;
     },
-    z.number().int().min(min).max(max).optional(),
+    number.min(min).max(max).optional(),
   );
+
+const optionalInteger = (range: { min: number; max: number }) => optionalNumber(range, z.number().int());
 
 const optionalDate = z
   .string()
@@ -85,6 +87,8 @@ const listingFilterShape = {
   fuelType: optionalTrimmed(80),
   transmission: optionalTrimmed(80),
   bodyType: optionalTrimmed(80),
+  engineSizeMin: optionalNumber({ min: 0, max: 30 }),
+  engineSizeMax: optionalNumber({ min: 0, max: 30 }),
   activity: z.enum(["firstObserved", "priceReduced"]).optional(),
   from: optionalDate,
   to: optionalDate,
@@ -125,6 +129,8 @@ const analysisQueryKeys = [
   "fuelType",
   "transmission",
   "bodyType",
+  "engineSizeMin",
+  "engineSizeMax",
   "activity",
   "from",
   "to",
@@ -155,6 +161,8 @@ const ANALYSIS_PROJECTION_POLICY: AnalysisProjectionPolicy = {
   fuelType: { listingSearch: "retain", filterMetadata: "drop" },
   transmission: { listingSearch: "retain", filterMetadata: "drop" },
   bodyType: { listingSearch: "retain", filterMetadata: "drop" },
+  engineSizeMin: { listingSearch: "retain", filterMetadata: "drop" },
+  engineSizeMax: { listingSearch: "retain", filterMetadata: "drop" },
   activity: { listingSearch: "retain", filterMetadata: "drop" },
   from: { listingSearch: "drop", filterMetadata: "drop" },
   to: { listingSearch: "drop", filterMetadata: "drop" },
@@ -179,6 +187,8 @@ const LISTING_VIEW_TO_ANALYSIS_POLICY: Record<
   fuelType: "retain",
   transmission: "retain",
   bodyType: "retain",
+  engineSizeMin: "retain",
+  engineSizeMax: "retain",
   activity: "retain",
   from: "retain",
   to: "retain",
@@ -335,6 +345,8 @@ function validateRanges(
     priceMax?: number;
     mileageMin?: number;
     mileageMax?: number;
+    engineSizeMin?: number;
+    engineSizeMax?: number;
     activity?: "firstObserved" | "priceReduced";
     from?: string;
     to?: string;
@@ -351,6 +363,7 @@ function validateRanges(
   validateRange(value.modelYearFrom, value.modelYearTo, "modelYearTo", "year", context);
   validateRange(value.priceMin, value.priceMax, "priceMax", "price", context);
   validateRange(value.mileageMin, value.mileageMax, "mileageMax", "mileage", context);
+  validateRange(value.engineSizeMin, value.engineSizeMax, "engineSizeMax", "engine size", context);
   if (value.activity && (value.from || value.to)) context.addIssue({ code: "custom", path: ["activity"], message: "Clear recent activity when selecting a historical observation period." });
   if (value.from && value.to && value.from > value.to) {
     context.addIssue({

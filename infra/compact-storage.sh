@@ -42,7 +42,7 @@ case "$op" in
     if [ "$free" -lt "$root" ]; then available=$free; fi
     docker compose exec -T -e STORAGE_AVAILABLE_BYTES="$available" worker \
       bun --no-env-file dist/compact-storage.js periodic "$db" ;;
-  pack-details|pack-sightings|unpack-details|unpack-sightings)
+  fill-details|pack-details|pack-sightings|unpack-details|unpack-sightings)
     batches=${2:-1}
     case "$batches" in [1-9]|10) ;; *) fail "Use 1 to 10 batches" ;; esac
     operator "$op" "$batches" ;;

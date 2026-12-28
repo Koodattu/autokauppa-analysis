@@ -127,18 +127,25 @@ export function MarketFilterForm({
     }
   }
 
-  const numberField = (name: string, label: string) => (
+  const numberField = (name: string, label: string, decimals = false) => (
     <FilterField label={label}>
       <input
         name={name}
         type="number"
-        inputMode="numeric"
+        inputMode={decimals ? "decimal" : "numeric"}
+        step={decimals ? "0.1" : undefined}
         min="0"
         placeholder="Any"
         defaultValue={single(params[name])}
         {...validationProps(name)}
       />
     </FilterField>
+  );
+  const engineSize = (
+    <>
+      {numberField("engineSizeMin", "Engine from (l)", true)}
+      {numberField("engineSizeMax", "Engine to (l)", true)}
+    </>
   );
   const availability = (
     <FilterField label="Availability">
@@ -277,13 +284,17 @@ export function MarketFilterForm({
       </div>
       <div id={formId + "-extra"} className={expanded ? "extra-fields" : "extra-fields collapsed"}>
         {variant === "listings" ? (
-          availability
+          <>
+            {engineSize}
+            {availability}
+          </>
         ) : (
           <>
             {numberField("priceMin", "Min €")}
             {numberField("priceMax", "Max €")}
             {numberField("mileageMin", "Min km")}
             {numberField("mileageMax", "Max km")}
+            {engineSize}
           </>
         )}
         {(
@@ -426,6 +437,8 @@ function countSelectedFilters(params: PageSearchParams, variant: MarketFilterFor
     "fuelType",
     "transmission",
     "bodyType",
+    "engineSizeMin",
+    "engineSizeMax",
     "activity",
     "sellerType",
     ...(variant === "analytics" ? ["from", "to", "interval"] : []),

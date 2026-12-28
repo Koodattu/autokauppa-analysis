@@ -22,6 +22,7 @@ export const researchResponseSchema = z.object({
   fuels: z.array(distribution.extend({ label: z.string(), medianMileage: number, medianYear: number })),
   transmissions: z.array(distribution.extend({ label: z.string(), medianMileage: number, medianYear: number })),
   bodies: z.array(distribution.extend({ label: z.string(), medianMileage: number, medianYear: number })),
+  engines: z.array(distribution.extend({ label: z.string(), medianMileage: number, medianYear: number })),
   models: z.array(distribution.extend({ make: z.string(), model: z.string() })),
   evidence: z.array(listingTableItemResponseSchema),
   points: z.array(z.object({ listingId: z.string().uuid(), year: number, mileage: z.number(), price: z.number() }).strict()),

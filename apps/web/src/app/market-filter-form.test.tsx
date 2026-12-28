@@ -99,6 +99,15 @@ describe("market model options", () => {
     expect(document.activeElement?.getAttribute("aria-invalid")).toBe("true");
   });
 
+  it("submits an engine size range in litres", async () => {
+    await act(async () => { root!.render(<MarketFilterForm action="/listings" variant="listings" filters={filters} params={{ engineSizeMin: "1.6" }} />); });
+    expect(container.querySelector(".applied-filters")?.textContent).toBe("Engine from: 1,6 l");
+    container.querySelector<HTMLInputElement>('[name="engineSizeMax"]')!.value = "2.0";
+    await act(async () => { container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    const query = new URL(push.mock.lastCall![0], "http://web.test").searchParams;
+    expect([query.get("engineSizeMin"), query.get("engineSizeMax")]).toEqual(["1.6", "2"]);
+  });
+
   it("resets only the primary research group and retains the comparison", async () => {
     await act(async () => { root!.render(<MarketFilterForm action="/analyze" variant="analytics" filters={filters}
       params={{ make: "Honda", from: "2026-09-01", comparing: "1", compareMake: "Toyota", compareFrom: "2026-10-01", comparePage: "2" }} />); });

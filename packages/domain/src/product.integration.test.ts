@@ -8,6 +8,7 @@ import {
   completeCrawlRun,
   sha256,
   moveSightingBatch,
+  fillDetailColumnsBatch,
   inspectDetailBatch,
   packDetailBatch,
   getAdminCrawlerDiagnostics,
@@ -18,6 +19,8 @@ import {
   searchListings,
   parseNettiautoDetailPage,
   persistNettiautoDetailPage,
+  persistSearchResultPage,
+  parseNettiautoAjaxSearchResult,
   getPublicListingDetail,
   getListingSummaries,
   getSchedulableSourceSearchQueries,
@@ -368,6 +371,118 @@ describeDatabase("PostgreSQL product integration", () => {
     await persistNettiautoDetailPage(sql, { ...input, fetchedAt: new Date("2025-06-15T09:01:00Z"), crawlRunId: laterRun });
     expect((await sql`select id from listing_snapshots where listing_id = ${listingId}`)).toHaveLength(4);
     expect((await getPublicListingDetail(sql, listingId))?.listing.askingPriceEur).toBe(15000);
+  });
+
+  describe("details from a car's own page", () => {
+    const box = (label: string, value: string) => `<div class="vehicle-info-box">
+      <span class="vehicle-info-box__vehicle-info">${label}</span><span class="vehicle-info-box__vehicle-det">${value}</span></div>`;
+    const card = (id: string, price: number, status: string) => `<article class="listing-card" data-datalayer='${JSON.stringify({
+      item_id: id, item_brand: "Volkswagen", item_variant: "Golf", item_year_model: 2016, item_power_type: "Diesel",
+      item_mileage: 120000, item_vehicle_price: price, item_ad_status: status,
+    })}'></article>`;
+
+    async function crawl(id: string, at: string, price: number, kind: "current" | "sold" = "current") {
+      const queryId = await insertSourceQuery(kind, `details-${kind}-${at}`);
+      const runId = await insertRun(queryId, kind, at);
+      await persistSearchResultPage(sql, {
+        crawlRunId: runId, searchQueryId: queryId, crawlKind: kind, vehicleCategory: "passenger_car", pageNumber: 1,
+        sourceUrl: "https://example.invalid/search", requestHeaders: {}, responseStatus: 200, responseContentType: "application/json",
+        responseBodyShape: "ajax_json", responseBodySha256: null, responseBytes: null, durationMs: 1, fetchedAt: new Date(at),
+        parsedPage: parseNettiautoAjaxSearchResult(
+          JSON.stringify({ ad_listing_data: card(id, price, kind === "sold" ? "Myyty" : "Myynnissä"), current_page: 1, total_page: 1, total_ads: 1 }),
+          { crawlKind: kind, pageNumber: 1 },
+        ),
+      });
+      return { queryId, runId };
+    }
+
+    async function readOwnPage(id: string, at: string, run: { queryId: string; runId: string }, engine = "2,0 l, Diesel") {
+      await persistNettiautoDetailPage(sql, {
+        crawlRunId: run.runId, searchQueryId: run.queryId, sourceListingId: id,
+        sourceUrl: `https://example.invalid/car/${id}`, responseStatus: 200, responseContentType: "text/html",
+        responseBodyShape: "html_document", responseBodySha256: null, responseBytes: null, durationMs: 1, requestHeaders: {},
+        fetchedAt: new Date(at),
+        parsedDetail: parseNettiautoDetailPage(
+          `<html><body>${box("Moottori", engine)}${box("Vaihteisto", "Manuaali")}${box("Korimalli", "Viistoperä")}</body></html>`,
+          { sourceListingId: id },
+        ),
+      });
+    }
+
+    const find = async (filters: Record<string, string>) =>
+      (await searchListings(sql, listingSearchQuerySchema.parse(filters))).items.map((car) => car.sourceListingId);
+
+    it("keeps gearbox and body style when later search pages show the car again", async () => {
+      const run = await crawl("20000001", "2026-08-01T09:00:00Z", 15000);
+      await readOwnPage("20000001", "2026-08-01T09:05:00Z", run);
+      expect(await find({ transmission: "Manual", bodyType: "Viistoperä" })).toEqual(["20000001"]);
+      await crawl("20000001", "2026-08-08T09:00:00Z", 15000);
+      expect(await find({ transmission: "Manual", bodyType: "Viistoperä" })).toEqual(["20000001"]);
+      await crawl("20000001", "2026-08-15T09:00:00Z", 14000, "sold");
+      expect(await find({ transmission: "Manual", bodyType: "Viistoperä", availability: "sold" })).toEqual(["20000001"]);
+    });
+
+    it("filters listings, research and price history by engine size", async () => {
+      const small = await crawl("20000001", "2026-08-01T09:00:00Z", 9000);
+      await readOwnPage("20000001", "2026-08-01T09:05:00Z", small, "1,6 l, Diesel");
+      const large = await crawl("20000002", "2026-08-01T10:00:00Z", 15000);
+      await readOwnPage("20000002", "2026-08-01T10:05:00Z", large, "2,0 l, Diesel");
+      const electric = await crawl("20000003", "2026-08-01T11:00:00Z", 25000);
+      await readOwnPage("20000003", "2026-08-01T11:05:00Z", electric, "Sähkö");
+      // The next search page has no details, and history reads from it onward.
+      for (const [id, hour, price] of [["20000001", "09", 9000], ["20000002", "10", 15000], ["20000003", "11", 25000]] as const) {
+        await crawl(id, `2026-09-01T${hour}:00:00Z`, price);
+      }
+
+      expect(await find({ engineSizeMin: "1.6", engineSizeMax: "1.6" })).toEqual(["20000001"]);
+      expect(await find({ engineSizeMin: "2" })).toEqual(["20000002"]);
+      expect((await find({ engineSizeMax: "2.0" })).sort()).toEqual(["20000001", "20000002"]);
+
+      const golf = { make: "Volkswagen", model: "Golf", availability: "current" };
+      const research = await getPriceResearch(sql, listingSearchQuerySchema.parse(golf));
+      expect(research.engines).toMatchObject([
+        { label: "1.6", count: 1, median: 9000 },
+        { label: "2.0", count: 1, median: 15000 },
+      ]);
+      const period = { from: "2026-09-01", to: "2026-09-30", interval: "month", engineSizeMin: "1.8" };
+      for (const vehicle of [golf, { availability: "current" }]) {
+        const { marketOverTime } = await getAnalyticsTimeSeries(sql, listingFiltersQuerySchema.parse({ ...vehicle, ...period }));
+        expect(marketOverTime).toMatchObject([{ activeCount: 1, medianAskingPriceEur: 15000 }]);
+        const historical = await getPriceResearch(sql, listingSearchQuerySchema.parse({ ...vehicle, ...period }));
+        expect(historical.summary).toMatchObject({ count: 1, median: 15000 });
+      }
+    });
+
+    it("fills details that earlier crawls dropped, without changing what was known before the car's page was read", async () => {
+      await crawl("20000001", "2026-07-01T09:00:00Z", 16000);
+      const run = await crawl("20000001", "2026-08-01T09:00:00Z", 15000);
+      await readOwnPage("20000001", "2026-08-01T09:05:00Z", run);
+      await crawl("20000001", "2026-08-08T09:00:00Z", 14000);
+      const unread = await crawl("20000002", "2026-08-08T10:00:00Z", 12000);
+      // Rows written before this change: no engine size, and details only next to the car's own page.
+      await sql`update listing_snapshots set engine_size_l = null`;
+      await sql`update listing_snapshots set transmission_source_label = null, body_type_source_label = null
+        where not normalized_data ? 'detailParserVersion'`;
+      expect(await find({ transmission: "Manual" })).toEqual([]);
+
+      expect(await fillDetailColumnsBatch(sql, 1)).toEqual({ done: false, scanned: 1, filled: 2 });
+      expect(await fillDetailColumnsBatch(sql, 1)).toEqual({ done: true, scanned: 0, filled: 0 });
+      expect(await find({ transmission: "Manual", bodyType: "Viistoperä", engineSizeMin: "2", engineSizeMax: "2" })).toEqual(["20000001"]);
+      expect(await sql`
+        select s.engine_size_l::float8 as engine, s.transmission_source_label as gearbox, s.asking_price_eur as price
+        from listing_snapshots s join listings l on l.id = s.listing_id
+        where l.source_listing_id = '20000001' order by s.observed_at
+      `).toEqual([
+        { engine: null, gearbox: null, price: 16000 },
+        { engine: null, gearbox: null, price: 15000 },
+        { engine: 2, gearbox: "Manuaali", price: 15000 },
+        { engine: 2, gearbox: "Manuaali", price: 14000 },
+      ]);
+      // A repeated pass changes nothing until another car's page is read.
+      expect(await fillDetailColumnsBatch(sql, 10)).toEqual({ done: true, scanned: 1, filled: 0 });
+      await readOwnPage("20000002", "2026-08-08T10:05:00Z", unread, "1,4 l, Bensiini");
+      expect(await fillDetailColumnsBatch(sql, 10)).toEqual({ done: true, scanned: 2, filled: 0 });
+    });
   });
 
   it.each(["current", "sold"] as const)("uses only positive %s prices in historical medians and sample sizes", async (kind) => {

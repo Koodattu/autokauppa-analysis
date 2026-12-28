@@ -509,6 +509,7 @@ export const listingSnapshots = pgTable(
     fuelTypeSourceLabel: text("fuel_type_source_label"),
     transmissionSourceLabel: text("transmission_source_label"),
     bodyTypeSourceLabel: text("body_type_source_label"),
+    engineSizeL: numeric("engine_size_l", { precision: 4, scale: 1 }),
     colorSourceLabel: text("color_source_label"),
     sellerSourceLabel: text("seller_source_label"),
     sellerTypeSourceLabel: text("seller_type_source_label"),

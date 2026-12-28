@@ -1,6 +1,6 @@
 // Operator only. Never schedule through Graphile or run as part of startup.
 import { createSqlClient } from "@nettiauto/db";
-import { inspectDetailBatch, moveSightingBatch, packDetailBatch } from "@nettiauto/domain";
+import { fillDetailColumnsBatch, inspectDetailBatch, moveSightingBatch, packDetailBatch } from "@nettiauto/domain";
 
 const [operation, expectedDatabase, count = "1"] = process.argv.slice(2);
 const batches = Number(count);
@@ -84,6 +84,11 @@ async function execute() {
     if (operation === "pack-details") {
       const result = await packDetailBatch(sql);
       moved += result.packed;
+      scanned += result.scanned;
+      done = result.done;
+    } else if (operation === "fill-details") {
+      const result = await fillDetailColumnsBatch(sql);
+      moved += result.filled;
       scanned += result.scanned;
       done = result.done;
     } else if (operation === "unpack-details") {
